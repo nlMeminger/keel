@@ -1,4 +1,5 @@
 import {
+  Badge,
   Button,
   Group,
   NativeSelect,
@@ -7,10 +8,13 @@ import {
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
 } from '@mantine/core'
+import { IconChartPie } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useCategories } from '../categories/api'
+import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Budget, useBudgets, useCreateBudget, useDeleteBudget } from './api'
 
 function CreateBudgetForm() {
@@ -33,7 +37,7 @@ function CreateBudgetForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add budget
@@ -77,27 +81,57 @@ function BudgetRow({ budget, categoryName }: { budget: Budget; categoryName: str
   const deleteBudget = useDeleteBudget()
   const limit = Number(budget.amount_limit)
   const spent = Number(budget.spend_so_far)
-  const percent = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0
+  const percent = limit > 0 ? Math.round((spent / limit) * 100) : 0
+  const overBudget = percent >= 100
+  const isOverall = budget.category_id === null
+  const statusColor = overBudget ? NEGATIVE_COLOR : POSITIVE_COLOR
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper
+      component="li"
+      withBorder
+      p={isOverall ? 'lg' : 'md'}
+      radius="lg"
+      style={{ listStyle: 'none' }}
+    >
       <Stack gap="xs">
-        <Group justify="space-between">
-          <Text fw={500}>{categoryName}</Text>
-          <Button
-            size="sm"
-            variant="subtle"
-            color="red"
-            onClick={() => deleteBudget.mutate(budget.id)}
-            loading={deleteBudget.isPending}
-          >
-            Delete
-          </Button>
+        <Group justify="space-between" align="flex-start">
+          <Group gap="sm">
+            <ThemeIcon
+              variant="light"
+              color={statusColor}
+              size={isOverall ? 'lg' : 'md'}
+              radius="md"
+            >
+              <IconChartPie size={isOverall ? 20 : 16} />
+            </ThemeIcon>
+            <Text fw={isOverall ? 700 : 500} size={isOverall ? 'lg' : 'sm'}>
+              {categoryName}
+            </Text>
+          </Group>
+          <Group gap="xs">
+            <Badge color={statusColor} variant="light">
+              {overBudget ? 'Over budget' : 'On track'}
+            </Badge>
+            <Button
+              size="sm"
+              variant="subtle"
+              color="red"
+              onClick={() => deleteBudget.mutate(budget.id)}
+              loading={deleteBudget.isPending}
+            >
+              Delete
+            </Button>
+          </Group>
         </Group>
         <Text size="sm" c="dimmed">
           {budget.spend_so_far} of {budget.amount_limit} spent ({percent}%)
         </Text>
-        <Progress value={percent} color={percent >= 100 ? 'red' : 'teal'} />
+        <Progress
+          value={Math.min(100, percent)}
+          color={statusColor}
+          size={isOverall ? 'md' : 'sm'}
+        />
       </Stack>
     </Paper>
   )
