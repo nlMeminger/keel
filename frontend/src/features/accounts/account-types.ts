@@ -1,3 +1,6 @@
+import { IconBuildingBank, IconCreditCard, IconTrendingUp, IconWallet } from '@tabler/icons-react'
+import type { ComponentType } from 'react'
+
 export const ACCOUNT_TYPES = [
   'checking',
   'savings',
@@ -38,3 +41,25 @@ export const DETAIL_FIELDS: Record<
     { key: 'servicer', label: 'Servicer' },
   ],
 }
+
+export const ACCOUNT_GROUP_ORDER = ['Banking', 'Credit', 'Investments', 'Loans'] as const
+
+export const ACCOUNT_TYPE_META: Record<
+  AccountType,
+  { icon: ComponentType<{ size?: number }>; color: string; group: string }
+> = {
+  checking: { icon: IconWallet, color: 'accent', group: 'Banking' },
+  savings: { icon: IconWallet, color: 'accent', group: 'Banking' },
+  credit_card: { icon: IconCreditCard, color: 'orange', group: 'Credit' },
+  investment: { icon: IconTrendingUp, color: 'teal', group: 'Investments' },
+  loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+  mortgage: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+  student_loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+}
+
+export const LIABILITY_ACCOUNT_TYPES = new Set<AccountType>([
+  'credit_card',
+  'loan',
+  'mortgage',
+  'student_loan',
+])

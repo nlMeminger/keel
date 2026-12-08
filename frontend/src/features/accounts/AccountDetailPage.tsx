@@ -1,6 +1,7 @@
-import { Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Badge, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { Link, useParams } from 'react-router-dom'
-import { DETAIL_FIELDS, type AccountType } from './account-types'
+import { POSITIVE_COLOR } from '../../lib/semantic-colors'
+import { ACCOUNT_TYPE_META, DETAIL_FIELDS, type AccountType } from './account-types'
 import { useAccount } from './api'
 import { HoldingsSection } from './HoldingsSection'
 
@@ -19,16 +20,23 @@ export function AccountDetailPage() {
 
   const detailFields = DETAIL_FIELDS[account.account_type as AccountType] ?? []
   const detail = account.detail as Record<string, unknown>
+  const meta = ACCOUNT_TYPE_META[account.account_type as AccountType]
+  const Icon = meta.icon
 
   return (
     <Stack>
       <Group justify="space-between">
-        <Title order={1}>{account.name}</Title>
+        <Group gap="sm">
+          <ThemeIcon variant="light" color={meta.color} size="lg" radius="md">
+            <Icon size={18} />
+          </ThemeIcon>
+          <Title order={1}>{account.name}</Title>
+        </Group>
         <Button component={Link} to={`/transactions?account_id=${account.id}`} variant="light">
           View transactions
         </Button>
       </Group>
-      <Paper withBorder p="lg" radius="md">
+      <Paper withBorder p="lg" radius="lg">
         <Stack gap="xs">
           <Group gap="xs">
             <Badge variant="light">{account.account_type}</Badge>
@@ -38,12 +46,17 @@ export function AccountDetailPage() {
               </Badge>
             )}
             {account.is_plaid_linked && account.bank_id && (
-              <Badge component={Link} to={`/banks/${account.bank_id}`} color="teal" variant="light">
+              <Badge
+                component={Link}
+                to={`/banks/${account.bank_id}`}
+                color={POSITIVE_COLOR}
+                variant="light"
+              >
                 bank-linked
               </Badge>
             )}
             {account.is_plaid_linked && !account.bank_id && (
-              <Badge color="teal" variant="light">
+              <Badge color={POSITIVE_COLOR} variant="light">
                 bank-linked
               </Badge>
             )}

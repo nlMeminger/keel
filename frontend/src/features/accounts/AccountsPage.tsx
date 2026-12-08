@@ -12,12 +12,18 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
-import { IconBuildingBank, IconCreditCard, IconTrendingUp, IconWallet } from '@tabler/icons-react'
-import { type ComponentType, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../lib/api-client'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
-import { ACCOUNT_TYPES, DETAIL_FIELDS, type AccountType } from './account-types'
+import {
+  ACCOUNT_GROUP_ORDER,
+  ACCOUNT_TYPE_META,
+  ACCOUNT_TYPES,
+  DETAIL_FIELDS,
+  LIABILITY_ACCOUNT_TYPES,
+  type AccountType,
+} from './account-types'
 import {
   type Account,
   type AccountCreateInput,
@@ -27,23 +33,6 @@ import {
   useUpdateAccount,
 } from './api'
 import { HoldingsSection } from './HoldingsSection'
-
-const GROUP_ORDER = ['Banking', 'Credit', 'Investments', 'Loans'] as const
-
-const ACCOUNT_TYPE_META: Record<
-  AccountType,
-  { icon: ComponentType<{ size?: number }>; color: string; group: string }
-> = {
-  checking: { icon: IconWallet, color: 'accent', group: 'Banking' },
-  savings: { icon: IconWallet, color: 'accent', group: 'Banking' },
-  credit_card: { icon: IconCreditCard, color: 'orange', group: 'Credit' },
-  investment: { icon: IconTrendingUp, color: 'teal', group: 'Investments' },
-  loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
-  mortgage: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
-  student_loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
-}
-
-const LIABILITY_TYPES = new Set<AccountType>(['credit_card', 'loan', 'mortgage', 'student_loan'])
 
 function CreateAccountForm() {
   const createAccount = useCreateAccount()
@@ -215,7 +204,7 @@ export function AccountsPage() {
   const totals = (accounts ?? []).reduce(
     (acc, account) => {
       const balance = Number(account.balance)
-      if (LIABILITY_TYPES.has(account.account_type as AccountType)) {
+      if (LIABILITY_ACCOUNT_TYPES.has(account.account_type as AccountType)) {
         acc.liabilities += balance
       } else {
         acc.assets += balance
@@ -225,7 +214,7 @@ export function AccountsPage() {
     { assets: 0, liabilities: 0 },
   )
 
-  const groups = GROUP_ORDER.map((group) => ({
+  const groups = ACCOUNT_GROUP_ORDER.map((group) => ({
     group,
     items: (accounts ?? []).filter(
       (account) => ACCOUNT_TYPE_META[account.account_type as AccountType].group === group,
