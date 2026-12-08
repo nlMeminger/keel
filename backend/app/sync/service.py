@@ -148,10 +148,12 @@ def full_bank_sync(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> di
 
 
 def _active_banks_with_owners(db: DbSession) -> list[tuple[Bank, PlaidItem, User]]:
-    """Every non-removed bank in the system, across every user — the scope Celery beat's
-    scheduled sync runs over (API_SPEC.md §16), as opposed to one user's own banks."""
+    """Every non-removed, Plaid-linked bank in the system, across every user — the scope
+    Celery beat's scheduled sync runs over (API_SPEC.md §16), as opposed to one user's own
+    banks. A manual bank has nothing for Plaid to sync, so it's excluded up front rather
+    than skipped per-row."""
     rows = []
-    for bank in db.scalars(select(Bank)):
+    for bank in db.scalars(select(Bank).where(Bank.plaid_item_id.is_not(None))):
         item = db.get(PlaidItem, bank.plaid_item_id)
         assert item is not None
         if item.removed_at is not None:

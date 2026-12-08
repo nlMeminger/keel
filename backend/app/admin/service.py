@@ -175,6 +175,8 @@ def delete_user(db: DbSession, user: User, confirm: bool) -> None:
 
     banks = db.scalars(select(Bank).where(Bank.owner_id == user.id)).all()
     for bank in banks:
+        if bank.plaid_item_id is None:
+            continue  # manual bank — nothing on Plaid's side to clean up
         item = db.get(PlaidItem, bank.plaid_item_id)
         assert item is not None
         remove_plaid_item(db, user.id, item)
