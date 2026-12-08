@@ -146,11 +146,12 @@ describe('TransactionsPage', () => {
     renderTransactionsPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading transactions/)).not.toBeInTheDocument())
-    await userEvent.selectOptions(screen.getByLabelText('Account'), 'a1')
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+    await userEvent.selectOptions(await screen.findByLabelText('Account'), 'a1')
     await userEvent.type(screen.getByLabelText(/Amount/), '-45.00')
     await userEvent.type(screen.getByLabelText('Description'), 'Groceries run')
     await userEvent.type(screen.getByLabelText('Date'), '2026-01-10')
-    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create transaction' }))
 
     expect(await screen.findByText(/Groceries run/)).toBeInTheDocument()
   })

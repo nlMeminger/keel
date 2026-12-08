@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Stack,
@@ -11,6 +12,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconArrowsExchange, IconArrowsLeftRight } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -27,6 +29,7 @@ import {
 } from './api'
 
 function CreateTransactionForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const { data: accounts } = useAccounts({ active: true })
   const { data: categories } = useCategories('all')
   const createTransaction = useCreateTransaction()
@@ -52,65 +55,66 @@ function CreateTransactionForm() {
         onSuccess: () => {
           setAmount('')
           setDescription('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add transaction
-        </Title>
-        <NativeSelect
-          label="Account"
-          value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
-          required
-          data={[
-            { value: '', label: 'Select account…' },
-            ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
-          ]}
-        />
-        <NativeSelect
-          label="Category"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          data={[
-            { value: '', label: 'Uncategorized' },
-            ...(categories ?? []).map((category) => ({
-              value: category.id,
-              label: category.primary_category,
-            })),
-          ]}
-        />
-        <TextInput
-          label="Amount (positive = inflow, negative = outflow)"
-          type="number"
-          step="0.01"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          required
-        />
-        <TextInput
-          label="Description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          required
-        />
-        <TextInput
-          label="Date"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          required
-        />
-        <Button type="submit" loading={createTransaction.isPending}>
-          Add transaction
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add transaction</Button>
+      <Modal opened={opened} onClose={close} title="Add transaction">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <NativeSelect
+            label="Account"
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+            required
+            data={[
+              { value: '', label: 'Select account…' },
+              ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
+            ]}
+          />
+          <NativeSelect
+            label="Category"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            data={[
+              { value: '', label: 'Uncategorized' },
+              ...(categories ?? []).map((category) => ({
+                value: category.id,
+                label: category.primary_category,
+              })),
+            ]}
+          />
+          <TextInput
+            label="Amount (positive = inflow, negative = outflow)"
+            type="number"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            required
+          />
+          <TextInput
+            label="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            required
+          />
+          <TextInput
+            label="Date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+          <Button type="submit" loading={createTransaction.isPending}>
+            Create transaction
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 
