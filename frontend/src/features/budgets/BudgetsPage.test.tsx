@@ -40,7 +40,7 @@ const budget = {
 }
 
 describe('BudgetsPage', () => {
-  it('renders a budget with its live spend-vs-limit', async () => {
+  it('renders a budget with its live spend-vs-limit, flagged on track', async () => {
     server.use(
       http.get('/api/v1/categories', () => HttpResponse.json(pageOf([groceries]))),
       http.get('/api/v1/budgets', () => HttpResponse.json(pageOf([budget]))),
@@ -50,6 +50,20 @@ describe('BudgetsPage', () => {
     const list = await screen.findByRole('list')
     expect(within(list).getByText(/Groceries/)).toBeInTheDocument()
     expect(within(list).getByText(/45.00 of 300.00 spent/)).toBeInTheDocument()
+    expect(within(list).getByText('On track')).toBeInTheDocument()
+  })
+
+  it('flags a budget that has spent past its limit as over budget', async () => {
+    const overspentBudget = { ...budget, spend_so_far: '360.00' }
+    server.use(
+      http.get('/api/v1/categories', () => HttpResponse.json(pageOf([groceries]))),
+      http.get('/api/v1/budgets', () => HttpResponse.json(pageOf([overspentBudget]))),
+    )
+    renderBudgetsPage()
+
+    const list = await screen.findByRole('list')
+    expect(await within(list).findByText('Over budget')).toBeInTheDocument()
+    expect(within(list).getByText(/360.00 of 300.00 spent \(120%\)/)).toBeInTheDocument()
   })
 
   it('creates an overall budget', async () => {

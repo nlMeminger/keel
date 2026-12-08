@@ -97,6 +97,51 @@ describe('AccountsPage', () => {
     expect(await screen.findByText('Credit limit')).toBeInTheDocument()
   })
 
+  it('groups accounts by type and totals assets, liabilities, and net worth', async () => {
+    const savings = {
+      ...baseAccount,
+      id: 'a2',
+      name: 'Savings',
+      account_type: 'savings',
+      balance: '200.00',
+    }
+    const creditCard = {
+      ...baseAccount,
+      id: 'a3',
+      name: 'Credit Card',
+      account_type: 'credit_card',
+      balance: '50.00',
+    }
+    const creditCard2 = {
+      ...baseAccount,
+      id: 'a4',
+      name: 'Other Credit Card',
+      account_type: 'credit_card',
+      balance: '25.00',
+    }
+    server.use(
+      http.get('/api/v1/accounts', () =>
+        HttpResponse.json({
+          data: [baseAccount, savings, creditCard, creditCard2],
+          pagination: { page: 1, page_size: 25, total_count: 4, total_pages: 1 },
+        }),
+      ),
+    )
+    renderAccountsPage()
+
+    expect(await screen.findByText('Banking')).toBeInTheDocument()
+    expect(screen.getByText('Credit')).toBeInTheDocument()
+    expect(screen.queryByText('Investments')).not.toBeInTheDocument()
+    expect(screen.queryByText('Loans')).not.toBeInTheDocument()
+
+    expect(screen.getByText('Total assets')).toBeInTheDocument()
+    expect(screen.getByText('300.00')).toBeInTheDocument() // 100 + 200
+    expect(screen.getByText('Total liabilities')).toBeInTheDocument()
+    expect(screen.getByText('75.00')).toBeInTheDocument() // 50 + 25
+    expect(screen.getByText('Net worth')).toBeInTheDocument()
+    expect(screen.getByText('225.00')).toBeInTheDocument() // 300 - 75
+  })
+
   it('deactivating an account removes it from the default (active-only) list', async () => {
     let active = true
     server.use(
