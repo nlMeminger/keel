@@ -27,7 +27,7 @@ export function SessionsPage() {
       </Group>
       <Stack gap="sm">
         {sessions.map((session) => (
-          <Paper key={session.id} withBorder p="md" radius="md">
+          <Paper key={session.id} withBorder p="md" radius="lg">
             <Group justify="space-between">
               <div>
                 <Group gap="xs">

@@ -22,7 +22,7 @@ export function LoginPage() {
 
   return (
     <Stack align="center" justify="center" mih="100vh" p="md">
-      <Paper withBorder shadow="sm" p="xl" radius="md" w={360}>
+      <Paper withBorder shadow="sm" p="xl" radius="lg" w={360}>
         <Title order={1} size="h2" ta="center" mb="lg">
           Log in
         </Title>
