@@ -65,9 +65,22 @@ def get_bank(db: DbSession, user: User, bank_id: uuid.UUID) -> Bank:
 
 def get_bank_with_item(db: DbSession, user: User, bank_id: uuid.UUID) -> tuple[Bank, PlaidItem]:
     bank = get_bank(db, user, bank_id)
+    if bank.plaid_item_id is None:
+        raise AppError(400, "not_plaid_linked", "This bank isn't linked to Plaid.")
     item = db.get(PlaidItem, bank.plaid_item_id)
-    assert item is not None  # FK guarantees this; Bank never outlives its PlaidItem.
+    assert item is not None  # FK guarantees this; a Plaid-linked Bank never outlives its PlaidItem.
     return bank, item
+
+
+def create_manual_bank(db: DbSession, user: User, name: str) -> Bank:
+    """`POST /banks` — a bank with no Plaid connection, for tracking accounts at an
+    institution the user hasn't (or won't) link. See SPEC.md's deferred notes for linking
+    one of these to Plaid later."""
+    bank = Bank(owner_id=user.id, name=name)
+    db.add(bank)
+    db.commit()
+    db.refresh(bank)
+    return bank
 
 
 def create_bank_from_exchange(
@@ -287,15 +300,19 @@ def remove_plaid_item(db: DbSession, user_id: uuid.UUID, item: PlaidItem) -> Non
 
 
 def unlink_bank(db: DbSession, user: User, bank_id: uuid.UUID) -> None:
-    """DELETE /banks/{bank_id} (API_SPEC.md §3) — calls Plaid's item/remove, then hard-
-    deletes the Bank row while retaining the PlaidItem (removed_at set), so the ghost-item
-    check (7.11) has something to verify against. The bank's own accounts never keep a
-    dangling bank_id (ON DELETE SET NULL) and are explicitly deactivated rather than left
-    looking like live manual accounts.
+    """DELETE /banks/{bank_id} (API_SPEC.md §3). For a Plaid-linked bank: calls Plaid's
+    item/remove, then hard-deletes the Bank row while retaining the PlaidItem (removed_at
+    set), so the ghost-item check (7.11) has something to verify against. For a manual bank
+    there's no Plaid side to clean up — it's just the Bank row. Either way the bank's own
+    accounts never keep a dangling bank_id (ON DELETE SET NULL) and are explicitly
+    deactivated rather than left looking like live manual accounts.
     """
-    bank, item = get_bank_with_item(db, user, bank_id)
-    ensure_plaid_enabled(db, user)
-    remove_plaid_item(db, user.id, item)
+    bank = get_bank(db, user, bank_id)
+    if bank.plaid_item_id is not None:
+        item = db.get(PlaidItem, bank.plaid_item_id)
+        assert item is not None
+        ensure_plaid_enabled(db, user)
+        remove_plaid_item(db, user.id, item)
     db.execute(update(Account).where(Account.bank_id == bank.id).values(is_active=False))
     db.delete(bank)
     db.commit()
@@ -334,6 +351,8 @@ def get_bank_any_owner(db: DbSession, bank_id: uuid.UUID) -> tuple[Bank, PlaidIt
     bank = db.get(Bank, bank_id)
     if bank is None:
         raise AppError(404, "not_found", "Bank not found.")
+    if bank.plaid_item_id is None:
+        raise AppError(400, "not_plaid_linked", "This bank isn't linked to Plaid.")
     item = db.get(PlaidItem, bank.plaid_item_id)
     assert item is not None
     return bank, item

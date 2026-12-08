@@ -63,20 +63,29 @@ class PlaidAPICall(Base):
 
 
 class Bank(Base):
-    """A user's linked bank connection, one-to-one with a PlaidItem (API_SPEC.md §3)."""
+    """A user's bank connection (API_SPEC.md §3) — either linked to Plaid (one-to-one with
+    a PlaidItem) or manual. Exactly one of `plaid_item_id`/`name` is meaningful: a
+    Plaid-linked bank takes its display name from `PlaidItem.institution_name` and leaves
+    `name` unset; a manual bank has no PlaidItem and stores its own `name` instead."""
 
     __tablename__ = "banks"
     __table_args__ = (
         CheckConstraint("health IN ('healthy','needs_reauth','error')", name="ck_banks_health"),
+        CheckConstraint(
+            "plaid_item_id IS NOT NULL OR name IS NOT NULL", name="ck_banks_plaid_item_or_name"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    plaid_item_id: Mapped[uuid.UUID] = mapped_column(
+    plaid_item_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("plaid_items.id", ondelete="CASCADE"), unique=True
     )
+    # Set only for a manual (non-Plaid) bank — a Plaid-linked bank's display name always
+    # comes from its PlaidItem.institution_name instead.
+    name: Mapped[str | None] = mapped_column(default=None)
     # Set from Plaid's own signals (a webhook or an API error like ITEM_LOGIN_REQUIRED),
     # never user-editable directly.
     health: Mapped[str] = mapped_column(default="healthy", server_default="healthy")
