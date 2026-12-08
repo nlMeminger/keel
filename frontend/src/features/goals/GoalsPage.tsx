@@ -1,5 +1,18 @@
-import { Button, Group, Paper, Progress, Stack, Text, TextInput, Title } from '@mantine/core'
+import {
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Progress,
+  Stack,
+  Text,
+  TextInput,
+  ThemeIcon,
+  Title,
+} from '@mantine/core'
+import { IconTarget } from '@tabler/icons-react'
 import { useState } from 'react'
+import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Goal, useAddContribution, useCreateGoal, useDeleteGoal, useGoals } from './api'
 
 function CreateGoalForm() {
@@ -23,7 +36,7 @@ function CreateGoalForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add goal
@@ -68,25 +81,39 @@ function GoalRow({ goal }: { goal: Goal }) {
     )
   }
 
+  const reached = percent >= 100
+
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       <Stack gap="xs">
-        <Group justify="space-between">
-          <Text fw={500}>{goal.name}</Text>
-          <Button
-            size="sm"
-            variant="subtle"
-            color="red"
-            onClick={() => deleteGoal.mutate(goal.id)}
-            loading={deleteGoal.isPending}
-          >
-            Delete
-          </Button>
+        <Group justify="space-between" align="flex-start">
+          <Group gap="sm">
+            <ThemeIcon variant="light" color={POSITIVE_COLOR} size="md" radius="md">
+              <IconTarget size={16} />
+            </ThemeIcon>
+            <Text fw={500}>{goal.name}</Text>
+          </Group>
+          <Group gap="xs">
+            {reached && (
+              <Badge color={POSITIVE_COLOR} variant="light">
+                Reached
+              </Badge>
+            )}
+            <Button
+              size="sm"
+              variant="subtle"
+              color="red"
+              onClick={() => deleteGoal.mutate(goal.id)}
+              loading={deleteGoal.isPending}
+            >
+              Delete
+            </Button>
+          </Group>
         </Group>
         <Text size="sm" c="dimmed">
           {goal.progress_amount} of {goal.target_amount} ({percent}%)
         </Text>
-        <Progress value={percent} />
+        <Progress value={percent} color={POSITIVE_COLOR} />
         <Group component="form" onSubmit={handleContribute} gap="xs">
           <TextInput
             type="number"
