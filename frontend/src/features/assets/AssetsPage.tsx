@@ -1,4 +1,15 @@
-import { Badge, Button, Group, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
+import {
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  TextInput,
+  ThemeIcon,
+  Title,
+} from '@mantine/core'
+import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
 import { type Asset, useAssets, useCreateAsset, useDeleteAsset, useUpdateAsset } from './api'
 
@@ -23,7 +34,7 @@ function CreateAssetForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add asset
@@ -65,9 +76,12 @@ function AssetRow({ asset }: { asset: Asset }) {
   }
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       <Group justify="space-between">
-        <Group gap="xs">
+        <Group gap="sm">
+          <ThemeIcon variant="light" color="gray" size="md" radius="md">
+            <IconPigMoney size={16} />
+          </ThemeIcon>
           <Text fw={500}>{asset.name}</Text>
           <Badge variant="light">{asset.asset_type}</Badge>
           {editing ? (
