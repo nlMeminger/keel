@@ -2,6 +2,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Stack,
@@ -9,6 +10,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
@@ -24,6 +26,7 @@ import {
 } from './api'
 
 function CreateRuleForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const { data: categories } = useCategories('all')
   const { data: accounts } = useAccounts()
   const createRule = useCreateCategoryRule()
@@ -51,72 +54,73 @@ function CreateRuleForm() {
           setMerchantContains('')
           setAmountMin('')
           setAmountMax('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add category rule
-        </Title>
-        <TextInput
-          label="Description contains"
-          placeholder="e.g. netflix"
-          value={merchantContains}
-          onChange={(e) => setMerchantContains(e.target.value)}
-        />
-        <NativeSelect
-          label="Assign category"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          data={[
-            { value: '', label: 'Select a category' },
-            ...(categories ?? []).map((category) => ({
-              value: category.id,
-              label: category.primary_category,
-            })),
-          ]}
-          required
-        />
-        <NativeSelect
-          label="Limit to account"
-          value={accountId}
-          onChange={(e) => setAccountId(e.target.value)}
-          data={[
-            { value: '', label: 'Any account' },
-            ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
-          ]}
-        />
-        <Group grow>
+    <>
+      <Button onClick={open}>Add rule</Button>
+      <Modal opened={opened} onClose={close} title="Add category rule">
+        <Stack component="form" onSubmit={handleSubmit}>
           <TextInput
-            label="Min amount"
-            type="number"
-            step="0.01"
-            value={amountMin}
-            onChange={(e) => setAmountMin(e.target.value)}
+            label="Description contains"
+            placeholder="e.g. netflix"
+            value={merchantContains}
+            onChange={(e) => setMerchantContains(e.target.value)}
           />
-          <TextInput
-            label="Max amount"
-            type="number"
-            step="0.01"
-            value={amountMax}
-            onChange={(e) => setAmountMax(e.target.value)}
+          <NativeSelect
+            label="Assign category"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            data={[
+              { value: '', label: 'Select a category' },
+              ...(categories ?? []).map((category) => ({
+                value: category.id,
+                label: category.primary_category,
+              })),
+            ]}
+            required
           />
-          <TextInput
-            label="Priority"
-            type="number"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
+          <NativeSelect
+            label="Limit to account"
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+            data={[
+              { value: '', label: 'Any account' },
+              ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
+            ]}
           />
-        </Group>
-        <Button type="submit" loading={createRule.isPending} disabled={!categoryId}>
-          Add rule
-        </Button>
-      </Stack>
-    </Paper>
+          <Group grow>
+            <TextInput
+              label="Min amount"
+              type="number"
+              step="0.01"
+              value={amountMin}
+              onChange={(e) => setAmountMin(e.target.value)}
+            />
+            <TextInput
+              label="Max amount"
+              type="number"
+              step="0.01"
+              value={amountMax}
+              onChange={(e) => setAmountMax(e.target.value)}
+            />
+            <TextInput
+              label="Priority"
+              type="number"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            />
+          </Group>
+          <Button type="submit" loading={createRule.isPending} disabled={!categoryId}>
+            Create rule
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Stack,
@@ -10,6 +11,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconCalendarRepeat } from '@tabler/icons-react'
 import { useState } from 'react'
 import { NEGATIVE_COLOR } from '../../lib/semantic-colors'
@@ -25,6 +27,7 @@ import {
 const FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'] as const
 
 function CreateRecurringForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const createRecurring = useCreateRecurringTransaction()
   const [name, setName] = useState('')
   const [amountExpected, setAmountExpected] = useState('')
@@ -38,37 +41,38 @@ function CreateRecurringForm() {
         onSuccess: () => {
           setName('')
           setAmountExpected('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add recurring transaction
-        </Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <TextInput
-          label="Expected amount"
-          type="number"
-          step="0.01"
-          value={amountExpected}
-          onChange={(e) => setAmountExpected(e.target.value)}
-          required
-        />
-        <NativeSelect
-          label="Frequency"
-          value={frequency}
-          onChange={(e) => setFrequency(e.target.value as (typeof FREQUENCIES)[number])}
-          data={FREQUENCIES.map((f) => ({ value: f, label: f }))}
-        />
-        <Button type="submit" loading={createRecurring.isPending}>
-          Add recurring transaction
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add recurring transaction</Button>
+      <Modal opened={opened} onClose={close} title="Add recurring transaction">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextInput
+            label="Expected amount"
+            type="number"
+            step="0.01"
+            value={amountExpected}
+            onChange={(e) => setAmountExpected(e.target.value)}
+            required
+          />
+          <NativeSelect
+            label="Frequency"
+            value={frequency}
+            onChange={(e) => setFrequency(e.target.value as (typeof FREQUENCIES)[number])}
+            data={FREQUENCIES.map((f) => ({ value: f, label: f }))}
+          />
+          <Button type="submit" loading={createRecurring.isPending}>
+            Create recurring transaction
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

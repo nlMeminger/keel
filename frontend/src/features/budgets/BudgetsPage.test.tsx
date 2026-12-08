@@ -82,9 +82,10 @@ describe('BudgetsPage', () => {
     renderBudgetsPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading budgets/)).not.toBeInTheDocument())
-    await userEvent.type(screen.getByLabelText('Monthly limit'), '300')
-    await userEvent.type(screen.getByLabelText('Start date'), '2026-01-01')
     await userEvent.click(screen.getByRole('button', { name: 'Add budget' }))
+    await userEvent.type(await screen.findByLabelText('Monthly limit'), '300')
+    await userEvent.type(screen.getByLabelText('Start date'), '2026-01-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Create budget' }))
 
     const list = await screen.findByRole('list')
     expect(await within(list).findByText(/Overall/)).toBeInTheDocument()

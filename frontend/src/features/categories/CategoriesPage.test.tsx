@@ -73,8 +73,9 @@ describe('CategoriesPage', () => {
     renderCategoriesPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading categories/)).not.toBeInTheDocument())
-    await userEvent.type(screen.getByLabelText('New category'), 'Hobbies')
     await userEvent.click(screen.getByRole('button', { name: 'Add category' }))
+    await userEvent.type(await screen.findByLabelText('New category'), 'Hobbies')
+    await userEvent.click(screen.getByRole('button', { name: 'Create category' }))
 
     expect(await screen.findByText('Hobbies')).toBeInTheDocument()
   })

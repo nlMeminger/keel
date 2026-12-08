@@ -63,9 +63,10 @@ describe('RecurringTransactionsPage', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Loading recurring transactions/)).not.toBeInTheDocument(),
     )
-    await userEvent.type(screen.getByLabelText('Name'), 'Netflix')
-    await userEvent.type(screen.getByLabelText('Expected amount'), '15.99')
     await userEvent.click(screen.getByRole('button', { name: 'Add recurring transaction' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Netflix')
+    await userEvent.type(screen.getByLabelText('Expected amount'), '15.99')
+    await userEvent.click(screen.getByRole('button', { name: 'Create recurring transaction' }))
 
     const list = await screen.findByRole('list')
     expect(await within(list).findByText('Netflix')).toBeInTheDocument()

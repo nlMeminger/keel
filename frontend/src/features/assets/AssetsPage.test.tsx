@@ -46,10 +46,11 @@ describe('AssetsPage', () => {
     renderAssetsPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading assets/)).not.toBeInTheDocument())
-    await userEvent.type(screen.getByLabelText('Name'), 'Family car')
+    await userEvent.click(screen.getByRole('button', { name: 'Add asset' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Family car')
     await userEvent.type(screen.getByLabelText(/Type/), 'vehicle')
     await userEvent.type(screen.getByLabelText('Current value'), '18000')
-    await userEvent.click(screen.getByRole('button', { name: 'Add asset' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create asset' }))
 
     expect(await screen.findByText(/Family car/)).toBeInTheDocument()
   })

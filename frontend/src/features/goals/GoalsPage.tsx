@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   Paper,
   Progress,
   Stack,
@@ -10,12 +11,14 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconTarget } from '@tabler/icons-react'
 import { useState } from 'react'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Goal, useAddContribution, useCreateGoal, useDeleteGoal, useGoals } from './api'
 
 function CreateGoalForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const createGoal = useCreateGoal()
   const [name, setName] = useState('')
   const [targetAmount, setTargetAmount] = useState('')
@@ -30,37 +33,38 @@ function CreateGoalForm() {
           setName('')
           setTargetAmount('')
           setTargetDate('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add goal
-        </Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <TextInput
-          label="Target amount"
-          type="number"
-          step="0.01"
-          value={targetAmount}
-          onChange={(e) => setTargetAmount(e.target.value)}
-          required
-        />
-        <TextInput
-          label="Target date (optional)"
-          type="date"
-          value={targetDate}
-          onChange={(e) => setTargetDate(e.target.value)}
-        />
-        <Button type="submit" loading={createGoal.isPending}>
-          Add goal
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add goal</Button>
+      <Modal opened={opened} onClose={close} title="Add goal">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextInput
+            label="Target amount"
+            type="number"
+            step="0.01"
+            value={targetAmount}
+            onChange={(e) => setTargetAmount(e.target.value)}
+            required
+          />
+          <TextInput
+            label="Target date (optional)"
+            type="date"
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+          />
+          <Button type="submit" loading={createGoal.isPending}>
+            Create goal
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Stack,
@@ -10,6 +11,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { ApiError } from '../../lib/api-client'
 import {
@@ -21,6 +23,7 @@ import {
 } from './api'
 
 function CreateCategoryForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const createCategory = useCreateCategory()
   const [primaryCategory, setPrimaryCategory] = useState('')
 
@@ -28,25 +31,32 @@ function CreateCategoryForm() {
     event.preventDefault()
     createCategory.mutate(
       { primary_category: primaryCategory },
-      { onSuccess: () => setPrimaryCategory('') },
+      {
+        onSuccess: () => {
+          setPrimaryCategory('')
+          close()
+        },
+      },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Group align="flex-end">
-        <TextInput
-          label="New category"
-          value={primaryCategory}
-          onChange={(e) => setPrimaryCategory(e.target.value)}
-          required
-          style={{ flex: 1 }}
-        />
-        <Button type="submit" loading={createCategory.isPending}>
-          Add category
-        </Button>
-      </Group>
-    </Paper>
+    <>
+      <Button onClick={open}>Add category</Button>
+      <Modal opened={opened} onClose={close} title="Add category">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput
+            label="New category"
+            value={primaryCategory}
+            onChange={(e) => setPrimaryCategory(e.target.value)}
+            required
+          />
+          <Button type="submit" loading={createCategory.isPending}>
+            Create category
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

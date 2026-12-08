@@ -1,4 +1,5 @@
-import { Button, Group, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Button, Group, Modal, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import {
   type Merchant,
@@ -16,6 +17,7 @@ function parseAliases(raw: string): string[] {
 }
 
 function CreateMerchantForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const createMerchant = useCreateMerchant()
   const [name, setName] = useState('')
   const [aliasesText, setAliasesText] = useState('')
@@ -28,28 +30,29 @@ function CreateMerchantForm() {
         onSuccess: () => {
           setName('')
           setAliasesText('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add merchant
-        </Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <TextInput
-          label="Aliases (comma-separated)"
-          value={aliasesText}
-          onChange={(e) => setAliasesText(e.target.value)}
-        />
-        <Button type="submit" loading={createMerchant.isPending}>
-          Add merchant
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add merchant</Button>
+      <Modal opened={opened} onClose={close} title="Add merchant">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextInput
+            label="Aliases (comma-separated)"
+            value={aliasesText}
+            onChange={(e) => setAliasesText(e.target.value)}
+          />
+          <Button type="submit" loading={createMerchant.isPending}>
+            Create merchant
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

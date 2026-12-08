@@ -53,9 +53,10 @@ describe('MerchantsPage', () => {
     renderMerchantsPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading merchants/)).not.toBeInTheDocument())
-    await userEvent.type(screen.getByLabelText('Name'), 'Coffee Co')
-    await userEvent.type(screen.getByLabelText(/Aliases/), 'COFFEE CO #123, COFFEECO ONLINE')
     await userEvent.click(screen.getByRole('button', { name: 'Add merchant' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Coffee Co')
+    await userEvent.type(screen.getByLabelText(/Aliases/), 'COFFEE CO #123, COFFEECO ONLINE')
+    await userEvent.click(screen.getByRole('button', { name: 'Create merchant' }))
 
     expect(await screen.findByText(/Coffee Co/)).toBeInTheDocument()
   })

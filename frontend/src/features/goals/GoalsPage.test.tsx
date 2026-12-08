@@ -73,9 +73,10 @@ describe('GoalsPage', () => {
     renderGoalsPage()
 
     await waitFor(() => expect(screen.queryByText(/Loading goals/)).not.toBeInTheDocument())
-    await userEvent.type(screen.getByLabelText('Name'), 'Vacation')
-    await userEvent.type(screen.getByLabelText('Target amount'), '2000')
     await userEvent.click(screen.getByRole('button', { name: 'Add goal' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Vacation')
+    await userEvent.type(screen.getByLabelText('Target amount'), '2000')
+    await userEvent.click(screen.getByRole('button', { name: 'Create goal' }))
 
     expect(await screen.findByText(/Vacation/)).toBeInTheDocument()
   })

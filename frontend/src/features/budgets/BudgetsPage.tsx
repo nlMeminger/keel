@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   Progress,
@@ -11,6 +12,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconChartPie } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useCategories } from '../categories/api'
@@ -18,6 +20,7 @@ import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Budget, useBudgets, useCreateBudget, useDeleteBudget } from './api'
 
 function CreateBudgetForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const { data: categories } = useCategories('all')
   const createBudget = useCreateBudget()
   const [categoryId, setCategoryId] = useState('')
@@ -31,49 +34,50 @@ function CreateBudgetForm() {
       {
         onSuccess: () => {
           setAmountLimit('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add budget
-        </Title>
-        <NativeSelect
-          label="Category"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          data={[
-            { value: '', label: 'Overall (all spending)' },
-            ...(categories ?? []).map((category) => ({
-              value: category.id,
-              label: category.primary_category,
-            })),
-          ]}
-        />
-        <TextInput
-          label="Monthly limit"
-          type="number"
-          step="0.01"
-          value={amountLimit}
-          onChange={(e) => setAmountLimit(e.target.value)}
-          required
-        />
-        <TextInput
-          label="Start date"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          required
-        />
-        <Button type="submit" loading={createBudget.isPending}>
-          Add budget
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add budget</Button>
+      <Modal opened={opened} onClose={close} title="Add budget">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <NativeSelect
+            label="Category"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            data={[
+              { value: '', label: 'Overall (all spending)' },
+              ...(categories ?? []).map((category) => ({
+                value: category.id,
+                label: category.primary_category,
+              })),
+            ]}
+          />
+          <TextInput
+            label="Monthly limit"
+            type="number"
+            step="0.01"
+            value={amountLimit}
+            onChange={(e) => setAmountLimit(e.target.value)}
+            required
+          />
+          <TextInput
+            label="Start date"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            required
+          />
+          <Button type="submit" loading={createBudget.isPending}>
+            Create budget
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 

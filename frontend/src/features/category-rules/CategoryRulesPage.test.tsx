@@ -73,9 +73,10 @@ describe('CategoryRulesPage', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Loading category rules/)).not.toBeInTheDocument(),
     )
-    await userEvent.type(screen.getByLabelText('Description contains'), 'netflix')
-    await userEvent.selectOptions(screen.getByLabelText('Assign category'), 'cat1')
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }))
+    await userEvent.type(await screen.findByLabelText('Description contains'), 'netflix')
+    await userEvent.selectOptions(screen.getByLabelText('Assign category'), 'cat1')
+    await userEvent.click(screen.getByRole('button', { name: 'Create rule' }))
 
     const list = await screen.findByRole('list')
     expect(await within(list).findByText(/Subscriptions/)).toBeInTheDocument()

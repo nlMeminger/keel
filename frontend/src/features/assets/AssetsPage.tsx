@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Group,
+  Modal,
   Paper,
   Stack,
   Text,
@@ -9,11 +10,13 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
 import { type Asset, useAssets, useCreateAsset, useDeleteAsset, useUpdateAsset } from './api'
 
 function CreateAssetForm() {
+  const [opened, { open, close }] = useDisclosure(false)
   const createAsset = useCreateAsset()
   const [name, setName] = useState('')
   const [assetType, setAssetType] = useState('')
@@ -28,37 +31,38 @@ function CreateAssetForm() {
           setName('')
           setAssetType('')
           setCurrentValue('')
+          close()
         },
       },
     )
   }
 
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add asset
-        </Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <TextInput
-          label="Type (e.g. real_estate, vehicle)"
-          value={assetType}
-          onChange={(e) => setAssetType(e.target.value)}
-          required
-        />
-        <TextInput
-          label="Current value"
-          type="number"
-          step="0.01"
-          value={currentValue}
-          onChange={(e) => setCurrentValue(e.target.value)}
-          required
-        />
-        <Button type="submit" loading={createAsset.isPending}>
-          Add asset
-        </Button>
-      </Stack>
-    </Paper>
+    <>
+      <Button onClick={open}>Add asset</Button>
+      <Modal opened={opened} onClose={close} title="Add asset">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <TextInput
+            label="Type (e.g. real_estate, vehicle)"
+            value={assetType}
+            onChange={(e) => setAssetType(e.target.value)}
+            required
+          />
+          <TextInput
+            label="Current value"
+            type="number"
+            step="0.01"
+            value={currentValue}
+            onChange={(e) => setCurrentValue(e.target.value)}
+            required
+          />
+          <Button type="submit" loading={createAsset.isPending}>
+            Create asset
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 
