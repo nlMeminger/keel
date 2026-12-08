@@ -5,12 +5,15 @@ import {
   Group,
   NativeSelect,
   Paper,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
 } from '@mantine/core'
-import { useState } from 'react'
+import { IconBuildingBank, IconCreditCard, IconTrendingUp, IconWallet } from '@tabler/icons-react'
+import { type ComponentType, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../lib/api-client'
 import { ACCOUNT_TYPES, DETAIL_FIELDS, type AccountType } from './account-types'
@@ -23,6 +26,23 @@ import {
   useUpdateAccount,
 } from './api'
 import { HoldingsSection } from './HoldingsSection'
+
+const GROUP_ORDER = ['Banking', 'Credit', 'Investments', 'Loans'] as const
+
+const ACCOUNT_TYPE_META: Record<
+  AccountType,
+  { icon: ComponentType<{ size?: number }>; color: string; group: string }
+> = {
+  checking: { icon: IconWallet, color: 'accent', group: 'Banking' },
+  savings: { icon: IconWallet, color: 'accent', group: 'Banking' },
+  credit_card: { icon: IconCreditCard, color: 'orange', group: 'Credit' },
+  investment: { icon: IconTrendingUp, color: 'teal', group: 'Investments' },
+  loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+  mortgage: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+  student_loan: { icon: IconBuildingBank, color: 'gray', group: 'Loans' },
+}
+
+const LIABILITY_TYPES = new Set<AccountType>(['credit_card', 'loan', 'mortgage', 'student_loan'])
 
 function CreateAccountForm() {
   const createAccount = useCreateAccount()
@@ -60,7 +80,7 @@ function CreateAccountForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add account
@@ -113,6 +133,8 @@ export function AccountRow({ account }: { account: Account }) {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(account.name)
   const [balance, setBalance] = useState(account.balance)
+  const meta = ACCOUNT_TYPE_META[account.account_type as AccountType]
+  const Icon = meta.icon
 
   function handleSave() {
     updateAccount.mutate(
@@ -122,7 +144,7 @@ export function AccountRow({ account }: { account: Account }) {
   }
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       {editing ? (
         <Group>
           <TextInput value={name} onChange={(e) => setName(e.target.value)} />
@@ -140,20 +162,29 @@ export function AccountRow({ account }: { account: Account }) {
           </Button>
         </Group>
       ) : (
-        <Group justify="space-between">
-          <Group gap="xs">
-            <Text component={Link} to={`/accounts/${account.id}`} fw={500}>
-              {account.name}
-            </Text>
-            <Badge variant="light">{account.account_type}</Badge>
-            <Text c="dimmed">{account.balance}</Text>
-            {!account.is_active && (
-              <Badge color="gray" variant="light">
-                deactivated
-              </Badge>
-            )}
+        <Group justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
+            <ThemeIcon variant="light" color={meta.color} size="lg" radius="md">
+              <Icon size={18} />
+            </ThemeIcon>
+            <div>
+              <Group gap="xs">
+                <Text component={Link} to={`/accounts/${account.id}`} fw={600}>
+                  {account.name}
+                </Text>
+                {!account.is_active && (
+                  <Badge color="gray" variant="light">
+                    deactivated
+                  </Badge>
+                )}
+              </Group>
+              <Text size="xs" c="dimmed" tt="capitalize">
+                {account.account_type.replace('_', ' ')}
+              </Text>
+            </div>
           </Group>
-          <Group gap="xs">
+          <Group gap="md" wrap="nowrap">
+            <Text fw={600}>{account.balance}</Text>
             <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
               Edit
             </Button>
@@ -180,9 +211,59 @@ export function AccountsPage() {
   const [showInactive, setShowInactive] = useState(false)
   const { data: accounts, isLoading } = useAccounts({ active: !showInactive })
 
+  const totals = (accounts ?? []).reduce(
+    (acc, account) => {
+      const balance = Number(account.balance)
+      if (LIABILITY_TYPES.has(account.account_type as AccountType)) {
+        acc.liabilities += balance
+      } else {
+        acc.assets += balance
+      }
+      return acc
+    },
+    { assets: 0, liabilities: 0 },
+  )
+
+  const groups = GROUP_ORDER.map((group) => ({
+    group,
+    items: (accounts ?? []).filter(
+      (account) => ACCOUNT_TYPE_META[account.account_type as AccountType].group === group,
+    ),
+  })).filter((g) => g.items.length > 0)
+
   return (
     <Stack>
       <Title order={1}>Accounts</Title>
+
+      {accounts && accounts.length > 0 && (
+        <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <Paper withBorder p="lg" radius="lg">
+            <Text size="sm" c="dimmed">
+              Total assets
+            </Text>
+            <Text size="xl" fw={700}>
+              {totals.assets.toFixed(2)}
+            </Text>
+          </Paper>
+          <Paper withBorder p="lg" radius="lg">
+            <Text size="sm" c="dimmed">
+              Total liabilities
+            </Text>
+            <Text size="xl" fw={700}>
+              {totals.liabilities.toFixed(2)}
+            </Text>
+          </Paper>
+          <Paper withBorder p="lg" radius="lg">
+            <Text size="sm" c="dimmed">
+              Net worth
+            </Text>
+            <Text size="xl" fw={700} c="accent">
+              {(totals.assets - totals.liabilities).toFixed(2)}
+            </Text>
+          </Paper>
+        </SimpleGrid>
+      )}
+
       <CreateAccountForm />
       <Checkbox
         label="Show deactivated accounts only"
@@ -192,9 +273,18 @@ export function AccountsPage() {
       {isLoading || !accounts ? (
         <Text>Loading accounts…</Text>
       ) : (
-        <Stack gap="sm" component="ul" style={{ padding: 0 }}>
-          {accounts.map((account) => (
-            <AccountRow key={account.id} account={account} />
+        <Stack gap="lg">
+          {groups.map(({ group, items }) => (
+            <Stack key={group} gap="xs">
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+                {group}
+              </Text>
+              <Stack gap="sm" component="ul" style={{ padding: 0 }}>
+                {items.map((account) => (
+                  <AccountRow key={account.id} account={account} />
+                ))}
+              </Stack>
+            </Stack>
           ))}
         </Stack>
       )}
