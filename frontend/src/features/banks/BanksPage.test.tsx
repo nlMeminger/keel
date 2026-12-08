@@ -35,10 +35,26 @@ function renderBanksPage() {
 
 const chase: Bank = {
   id: 'b1',
+  is_plaid_linked: true,
+  name: null,
+  institution_id: 'ins_1',
   institution_name: 'Chase',
   health: 'healthy',
   last_synced_at: '2026-01-01T00:00:00Z',
   account_count: 2,
+  created_at: '2026-01-01T00:00:00Z',
+}
+
+const creditUnion: Bank = {
+  id: 'b2',
+  is_plaid_linked: false,
+  name: 'Local Credit Union',
+  institution_id: null,
+  institution_name: null,
+  health: 'healthy',
+  last_synced_at: null,
+  account_count: 0,
+  created_at: '2026-01-01T00:00:00Z',
 }
 
 function banksResponse(banks: Bank[]) {
@@ -48,32 +64,75 @@ function banksResponse(banks: Bank[]) {
   }
 }
 
+function accountsResponse(accounts: object[]) {
+  return {
+    data: accounts,
+    pagination: { page: 1, page_size: 25, total_count: accounts.length, total_pages: 1 },
+  }
+}
+
+const bankAccount = {
+  id: 'a1',
+  name: 'Chase Checking',
+  account_type: 'checking',
+  balance: '100.00',
+  detail: {},
+  is_active: true,
+  is_plaid_linked: true,
+  bank_id: 'b1',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+}
+
+function setupBaseHandlers(banks: Bank[], accounts: object[] = []) {
+  server.use(
+    http.get('/api/v1/banks', () => HttpResponse.json(banksResponse(banks))),
+    http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse(accounts))),
+  )
+}
+
 describe('BanksPage', () => {
-  it('lists linked banks with health, account count, and last sync', async () => {
-    server.use(http.get('/api/v1/banks', () => HttpResponse.json(banksResponse([chase]))))
+  it('lists every bank with health, account count, and nested accounts', async () => {
+    setupBaseHandlers([chase], [bankAccount])
     renderBanksPage()
 
     expect(await screen.findByText('Chase')).toBeInTheDocument()
     expect(screen.getByText('Healthy')).toBeInTheDocument()
     expect(screen.getByText(/2 accounts/)).toBeInTheDocument()
+    expect(screen.getByText('Chase Checking')).toBeInTheDocument()
   })
 
   it('shows a distinct state for a bank needing reauth', async () => {
-    server.use(
-      http.get('/api/v1/banks', () =>
-        HttpResponse.json(banksResponse([{ ...chase, health: 'needs_reauth' }])),
-      ),
-    )
+    setupBaseHandlers([{ ...chase, health: 'needs_reauth' }])
     renderBanksPage()
 
     expect(await screen.findByText('Needs reauth')).toBeInTheDocument()
   })
 
-  it('shows an empty state with no linked banks', async () => {
-    server.use(http.get('/api/v1/banks', () => HttpResponse.json(banksResponse([]))))
+  it('shows a manual bank with a Manual badge and no sync button', async () => {
+    setupBaseHandlers([creditUnion])
     renderBanksPage()
 
-    expect(await screen.findByText('No banks linked yet.')).toBeInTheDocument()
+    expect(await screen.findByText('Local Credit Union')).toBeInTheDocument()
+    expect(screen.getByText('Manual')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument()
+  })
+
+  it('shows accounts with no bank_id in a trailing "No bank" section', async () => {
+    const unassigned = { ...bankAccount, id: 'a2', name: 'Cash Wallet', bank_id: null }
+    setupBaseHandlers([chase], [bankAccount, unassigned])
+    renderBanksPage()
+
+    expect(await screen.findByText('No bank')).toBeInTheDocument()
+    expect(screen.getByText('Cash Wallet')).toBeInTheDocument()
+  })
+
+  it('shows an empty state with no banks yet', async () => {
+    setupBaseHandlers([])
+    renderBanksPage()
+
+    expect(await screen.findByText('No banks yet.')).toBeInTheDocument()
   })
 
   it('shows an error state instead of hanging when the list fails to load', async () => {
@@ -81,6 +140,7 @@ describe('BanksPage', () => {
       http.get('/api/v1/banks', () =>
         HttpResponse.json({ error: { code: 'x', message: 'x' } }, { status: 500 }),
       ),
+      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
     )
     renderBanksPage()
 
@@ -88,16 +148,8 @@ describe('BanksPage', () => {
   })
 
   it('navigates to the bank detail page when a bank is clicked', async () => {
-    server.use(
-      http.get('/api/v1/banks', () => HttpResponse.json(banksResponse([chase]))),
-      http.get('/api/v1/banks/b1', () => HttpResponse.json({ data: chase })),
-      http.get('/api/v1/accounts', () =>
-        HttpResponse.json({
-          data: [],
-          pagination: { page: 1, page_size: 25, total_count: 0, total_pages: 1 },
-        }),
-      ),
-    )
+    setupBaseHandlers([chase], [])
+    server.use(http.get('/api/v1/banks/b1', () => HttpResponse.json({ data: chase })))
     renderBanksPage()
 
     await userEvent.click(await screen.findByRole('link', { name: 'Chase' }))
@@ -110,6 +162,7 @@ describe('BanksPage', () => {
     let unlinked = false
     server.use(
       http.get('/api/v1/banks', () => HttpResponse.json(banksResponse(unlinked ? [] : [chase]))),
+      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
       http.delete('/api/v1/banks/b1', () => {
         unlinked = true
         return new HttpResponse(null, { status: 204 })
@@ -132,6 +185,7 @@ describe('BanksPage', () => {
           banksResponse([{ ...chase, last_synced_at: synced ? '2026-02-01T00:00:00Z' : null }]),
         ),
       ),
+      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
       http.post('/api/v1/banks/b1/sync', () =>
         HttpResponse.json({ data: { id: 'job-1' } }, { status: 202 }),
       ),
@@ -175,8 +229,8 @@ describe('BanksPage', () => {
   }, 8_000)
 
   it('a failed sync surfaces an error instead of a spinner that never resolves', async () => {
+    setupBaseHandlers([chase], [])
     server.use(
-      http.get('/api/v1/banks', () => HttpResponse.json(banksResponse([chase]))),
       http.post('/api/v1/banks/b1/sync', () =>
         HttpResponse.json({ data: { id: 'job-2' } }, { status: 202 }),
       ),
@@ -205,6 +259,7 @@ describe('BanksPage', () => {
     let linked = false
     server.use(
       http.get('/api/v1/banks', () => HttpResponse.json(banksResponse(linked ? [chase] : []))),
+      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
       http.post('/api/v1/plaid/link-token', () =>
         HttpResponse.json({
           data: { link_token: 'link-sandbox-abc', expiration: '2026-01-01T00:00:00Z' },
@@ -219,7 +274,7 @@ describe('BanksPage', () => {
     )
     renderBanksPage()
 
-    expect(await screen.findByText('No banks linked yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No banks yet.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Link a bank' }))
 
     await waitFor(() => expect(openLinkMock).toHaveBeenCalled())
@@ -229,8 +284,8 @@ describe('BanksPage', () => {
   })
 
   it('shows an error if starting the Link flow fails', async () => {
+    setupBaseHandlers([])
     server.use(
-      http.get('/api/v1/banks', () => HttpResponse.json(banksResponse([]))),
       http.post('/api/v1/plaid/link-token', () =>
         HttpResponse.json({ error: { code: 'plaid_disabled', message: 'x' } }, { status: 403 }),
       ),
@@ -240,5 +295,29 @@ describe('BanksPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Link a bank' }))
 
     expect(await screen.findByText('Failed to start linking a bank.')).toBeInTheDocument()
+  })
+
+  it('adding a bank manually opens a modal and the new bank appears without a manual refresh', async () => {
+    let created = false
+    server.use(
+      http.get('/api/v1/banks', () =>
+        HttpResponse.json(banksResponse(created ? [creditUnion] : [])),
+      ),
+      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
+      http.post('/api/v1/banks', async ({ request }) => {
+        const body = (await request.json()) as { name: string }
+        expect(body.name).toBe('Local Credit Union')
+        created = true
+        return HttpResponse.json({ data: creditUnion }, { status: 201 })
+      }),
+    )
+    renderBanksPage()
+
+    expect(await screen.findByText('No banks yet.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add bank manually' }))
+    await userEvent.type(await screen.findByLabelText('Name'), 'Local Credit Union')
+    await userEvent.click(screen.getByRole('button', { name: 'Add bank' }))
+
+    expect(await screen.findByText('Local Credit Union')).toBeInTheDocument()
   })
 })

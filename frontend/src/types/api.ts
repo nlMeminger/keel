@@ -557,7 +557,8 @@ export interface paths {
     /** List Banks */
     get: operations['list_banks_api_v1_banks_get']
     put?: never
-    post?: never
+    /** Create Bank */
+    post: operations['create_bank_api_v1_banks_post']
     delete?: never
     options?: never
     head?: never
@@ -1316,6 +1317,8 @@ export interface components {
       detail?: {
         [key: string]: unknown
       }
+      /** Bank Id */
+      bank_id?: string | null
     }
     /** AccountPublic */
     AccountPublic: {
@@ -1643,6 +1646,15 @@ export interface components {
       /** Current Value */
       current_value?: number | string | null
     }
+    /**
+     * BankCreateRequest
+     * @description `POST /banks` — creates a manual (non-Plaid) bank. Linking a real bank still goes
+     *     through Plaid Link + `POST /plaid/exchange-token` (API_SPEC.md §2).
+     */
+    BankCreateRequest: {
+      /** Name */
+      name: string
+    }
     /** BankHealthCheckResponseData */
     BankHealthCheckResponseData: {
       /**
@@ -1656,7 +1668,8 @@ export interface components {
     /**
      * BankPublic
      * @description Bank + the subset of its PlaidItem fields safe to expose — access_token/cursor/item_id
-     *     never leave the backend (API_SPEC.md §3).
+     *     never leave the backend (API_SPEC.md §3). `institution_id`/`institution_name` are unset
+     *     for a manual bank; `name` is unset for a Plaid-linked one.
      */
     BankPublic: {
       /**
@@ -1664,10 +1677,14 @@ export interface components {
        * Format: uuid
        */
       id: string
+      /** Is Plaid Linked */
+      is_plaid_linked: boolean
+      /** Name */
+      name: string | null
       /** Institution Id */
-      institution_id: string
+      institution_id: string | null
       /** Institution Name */
-      institution_name: string
+      institution_name: string | null
       /** Health */
       health: string
       /** Last Synced At */
@@ -4242,6 +4259,39 @@ export interface operations {
           'application/json': {
             [key: string]: unknown
           }
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  create_bank_api_v1_banks_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BankCreateRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_BankPublic_']
         }
       }
       /** @description Validation Error */

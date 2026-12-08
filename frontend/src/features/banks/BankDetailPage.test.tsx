@@ -21,10 +21,26 @@ function renderBankDetailPage(bankId = 'b1') {
 
 const chase = {
   id: 'b1',
+  is_plaid_linked: true,
+  name: null,
+  institution_id: 'ins_1',
   institution_name: 'Chase',
   health: 'healthy' as const,
   last_synced_at: '2026-01-01T00:00:00Z',
   account_count: 1,
+  created_at: '2026-01-01T00:00:00Z',
+}
+
+const localCreditUnion = {
+  id: 'b2',
+  is_plaid_linked: false,
+  name: 'Local Credit Union',
+  institution_id: null,
+  institution_name: null,
+  health: 'healthy' as const,
+  last_synced_at: null,
+  account_count: 0,
+  created_at: '2026-01-01T00:00:00Z',
 }
 
 const checking = {
@@ -61,12 +77,32 @@ describe('BankDetailPage', () => {
   it('shows a not-found state for a bank id that does not belong to the user (or does not exist)', async () => {
     server.use(
       http.get('/api/v1/banks/b1', () =>
-        HttpResponse.json({ error: { code: 'not_found', message: 'Bank not found.' } }, { status: 404 }),
+        HttpResponse.json(
+          { error: { code: 'not_found', message: 'Bank not found.' } },
+          { status: 404 },
+        ),
       ),
     )
     renderBankDetailPage()
 
     expect(await screen.findByText('Bank not found.')).toBeInTheDocument()
+  })
+
+  it('shows a manual bank with a Manual badge and no sync button', async () => {
+    server.use(
+      http.get('/api/v1/banks/b2', () => HttpResponse.json({ data: localCreditUnion })),
+      http.get('/api/v1/accounts', () =>
+        HttpResponse.json({
+          data: [],
+          pagination: { page: 1, page_size: 25, total_count: 0, total_pages: 1 },
+        }),
+      ),
+    )
+    renderBankDetailPage('b2')
+
+    expect(await screen.findByRole('heading', { name: 'Local Credit Union' })).toBeInTheDocument()
+    expect(screen.getByText('Manual')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument()
   })
 
   it('forwards to the account detail page when an account is clicked', async () => {

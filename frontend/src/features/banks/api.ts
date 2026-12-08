@@ -7,10 +7,11 @@ import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import type { components } from '../../types/api'
 
 export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
+export type Bank = components['schemas']['BankPublic']
+export type BankCreateInput = components['schemas']['BankCreateRequest']
 
-// Hand-written, not generated from types/api.ts: the backend has no /banks routes yet
-// (ROADMAP.md Phase 7.1-7.3). Swap these for `components['schemas'][...]` once those land
-// and `npm run generate:types` picks up the real schemas.
+// `health` is a free-form string server-side (SPEC.md §5), not a real enum — this is just
+// the fixed set the backend actually writes, for indexing the color/label maps below.
 export type BankHealth = 'healthy' | 'needs_reauth' | 'error'
 
 export const BANK_HEALTH_COLOR: Record<BankHealth, string> = {
@@ -25,18 +26,21 @@ export const BANK_HEALTH_LABEL: Record<BankHealth, string> = {
   error: 'Error',
 }
 
-export interface Bank {
-  id: string
-  institution_name: string
-  health: BankHealth
-  last_synced_at: string | null
-  account_count: number
-}
-
 export function useBanks() {
   return useQuery({
     queryKey: ['banks'],
     queryFn: () => apiFetch<PaginatedResponse<Bank>>('/banks').then((r) => r.data),
+  })
+}
+
+export function useCreateBank() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: BankCreateInput) =>
+      apiFetch<{ data: Bank }>('/banks', { method: 'POST', body: JSON.stringify(input) }).then(
+        (r) => r.data,
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['banks'] }),
   })
 }
 
