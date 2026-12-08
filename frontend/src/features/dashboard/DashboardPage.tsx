@@ -19,12 +19,8 @@ import {
   IconTrendingUp,
 } from '@tabler/icons-react'
 import type { ComponentType } from 'react'
+import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { useDashboardSummary } from './api'
-
-// Blue for "more/better", amber for "less/worse" — kept distinguishable by more than
-// hue alone (and avoids the red/green pairing that's hardest to tell apart).
-const POSITIVE_COLOR = 'accent'
-const NEGATIVE_COLOR = 'orange'
 
 function StatCard({
   label,

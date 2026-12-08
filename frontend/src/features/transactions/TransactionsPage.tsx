@@ -8,12 +8,15 @@ import {
   Table,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
 } from '@mantine/core'
+import { IconArrowsExchange, IconArrowsLeftRight } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   type Transaction,
   type TransactionFilters,
@@ -55,7 +58,7 @@ function CreateTransactionForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add transaction
@@ -119,16 +122,24 @@ function SuggestedTransfers() {
   if (suggestions.length === 0) return null
 
   return (
-    <Paper withBorder p="lg" radius="md">
+    <Paper withBorder p="lg" radius="lg">
       <Stack>
         <Title order={2} size="h4">
           Suggested transfers
         </Title>
         {suggestions.map((txn) => (
           <Group key={txn.id} justify="space-between">
-            <Text size="sm">
-              {txn.date} — {txn.description} ({txn.amount})
-            </Text>
+            <Group gap="xs">
+              <ThemeIcon variant="light" color="accent" size="md" radius="md">
+                <IconArrowsExchange size={16} />
+              </ThemeIcon>
+              <Text size="sm">
+                {txn.date} — {txn.description} ({txn.amount})
+              </Text>
+              <Badge variant="outline" color="accent">
+                Suggested match
+              </Badge>
+            </Group>
             <Group gap="xs">
               <Button
                 size="sm"
@@ -180,12 +191,26 @@ function TransactionRow({
     <Table.Tr>
       <Table.Td>{transaction.date}</Table.Td>
       <Table.Td>
-        {transaction.description}{' '}
-        <Text component="span" c="dimmed" size="sm">
-          ({categoryName})
-        </Text>
+        <Group gap="xs" wrap="nowrap">
+          <ThemeIcon
+            variant="light"
+            color={transaction.is_transfer ? 'grape' : 'gray'}
+            size="sm"
+            radius="md"
+          >
+            <IconArrowsLeftRight size={13} />
+          </ThemeIcon>
+          <span>
+            {transaction.description}{' '}
+            <Text component="span" c="dimmed" size="sm">
+              ({categoryName})
+            </Text>
+          </span>
+        </Group>
       </Table.Td>
-      <Table.Td>{transaction.amount}</Table.Td>
+      <Table.Td c={Number(transaction.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR} fw={600}>
+        {transaction.amount}
+      </Table.Td>
       <Table.Td>
         <Group gap={4}>
           {transaction.pending && <Badge size="sm">pending</Badge>}
@@ -252,7 +277,7 @@ export function TransactionsPage() {
       <CreateTransactionForm />
       <SuggestedTransfers />
 
-      <Paper withBorder p="lg" radius="md">
+      <Paper withBorder p="lg" radius="lg">
         <Stack>
           <Title order={2} size="h4">
             Filters

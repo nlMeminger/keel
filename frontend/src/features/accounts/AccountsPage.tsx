@@ -16,6 +16,7 @@ import { IconBuildingBank, IconCreditCard, IconTrendingUp, IconWallet } from '@t
 import { type ComponentType, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../lib/api-client'
+import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { ACCOUNT_TYPES, DETAIL_FIELDS, type AccountType } from './account-types'
 import {
   type Account,
@@ -257,7 +258,7 @@ export function AccountsPage() {
             <Text size="sm" c="dimmed">
               Net worth
             </Text>
-            <Text size="xl" fw={700} c="accent">
+            <Text size="xl" fw={700} c={POSITIVE_COLOR}>
               {(totals.assets - totals.liabilities).toFixed(2)}
             </Text>
           </Paper>
