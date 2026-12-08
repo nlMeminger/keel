@@ -8,8 +8,16 @@ from sqlalchemy.orm import Session as DbSession
 from app.accounts.models import Account
 from app.accounts.schemas import validate_detail_for_type
 from app.auth.models import User
+from app.banks.models import Bank
 from app.core.errors import AppError
 from app.metrics import service as metrics_service
+
+
+def _get_owned_bank(db: DbSession, user: User, bank_id: uuid.UUID) -> Bank:
+    bank = db.scalar(select(Bank).where(Bank.id == bank_id, Bank.owner_id == user.id))
+    if bank is None:
+        raise AppError(404, "not_found", "Bank not found.")
+    return bank
 
 
 def create_account(
@@ -19,9 +27,17 @@ def create_account(
     account_type: str,
     balance: Decimal,
     detail: dict[str, object],
+    bank_id: uuid.UUID | None = None,
 ) -> Account:
+    if bank_id is not None:
+        _get_owned_bank(db, user, bank_id)  # never trust a client-supplied id for authorization
     account = Account(
-        user_id=user.id, name=name, account_type=account_type, balance=balance, detail=detail
+        user_id=user.id,
+        name=name,
+        account_type=account_type,
+        balance=balance,
+        detail=detail,
+        bank_id=bank_id,
     )
     db.add(account)
     db.commit()

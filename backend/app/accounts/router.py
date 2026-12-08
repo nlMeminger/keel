@@ -56,6 +56,7 @@ def create_account(
         account_type=body.account_type,
         balance=body.balance,
         detail=body.detail,
+        bank_id=body.bank_id,
     )
     return {"data": AccountPublic.model_validate(account)}
 

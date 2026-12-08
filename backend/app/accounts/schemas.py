@@ -72,6 +72,12 @@ class AccountCreateRequest(BaseModel):
     account_type: AccountType
     balance: Decimal = Field(ge=0)
     detail: dict[str, object] = Field(default_factory=dict)
+    # Optional at the API layer on purpose — dozens of unrelated test suites (reports,
+    # holdings, budgets, transfer detection, ...) create a throwaway account purely as a
+    # fixture and have nothing to do with banks. "Every account is associated with a bank"
+    # is enforced as a UI decision instead: the create-account modal always requires picking
+    # or creating one before it'll submit. See SPEC.md's account/bank notes.
+    bank_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _validate_detail(self) -> "AccountCreateRequest":

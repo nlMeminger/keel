@@ -65,3 +65,49 @@ def test_accounts_list_filters_by_bank_id(
     assert len(filtered) == 1
     assert filtered[0]["name"] == "Plaid Checking"
     assert filtered[0]["bank_id"] == str(bank.id)
+
+
+def test_creating_an_account_can_set_its_bank_id(
+    client: TestClient,
+    register_and_login: Callable[[str], tuple[str, uuid.UUID]],
+    db: OrmSession,
+) -> None:
+    token, user_id = register_and_login("create-with-bank@example.com")
+    bank_id = client.post(
+        "/api/v1/banks", json={"name": "My Bank"}, headers=_auth_headers(token)
+    ).json()["data"]["id"]
+
+    resp = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "Checking",
+            "account_type": "checking",
+            "balance": "0",
+            "bank_id": bank_id,
+        },
+        headers=_auth_headers(token),
+    )
+    assert resp.status_code == 201
+    assert resp.json()["data"]["bank_id"] == bank_id
+
+
+def test_creating_an_account_with_another_users_bank_id_is_rejected(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    owner_token, _owner_id = register_and_login("bank-id-owner@example.com")
+    bank_id = client.post(
+        "/api/v1/banks", json={"name": "Owner's Bank"}, headers=_auth_headers(owner_token)
+    ).json()["data"]["id"]
+
+    intruder_token, _intruder_id = register_and_login("bank-id-intruder@example.com")
+    resp = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "Checking",
+            "account_type": "checking",
+            "balance": "0",
+            "bank_id": bank_id,
+        },
+        headers=_auth_headers(intruder_token),
+    )
+    assert resp.status_code == 404
