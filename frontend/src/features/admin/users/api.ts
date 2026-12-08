@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../../lib/api-client'
 import type { PaginatedResponse } from '../../../lib/pagination'
+import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
 import type { components } from '../../../types/api'
 
 export type AdminUser = components['schemas']['AdminUserPublic']
 type UserUpdateInput = components['schemas']['AdminUserUpdateRequest']
 type PlaidAccessInput = components['schemas']['AdminPlaidAccessUpdateRequest']
+
+// Suspended is a deliberate access block, not just "a worse number" — it stays true
+// red rather than the shared amber, same reasoning as a bank's `error` health state.
+export const USER_STATUS_COLOR: Record<string, string> = {
+  active: POSITIVE_COLOR,
+  suspended: 'red',
+}
 
 export function useAdminUsers(filters: { role?: string; status?: string }) {
   const params = new URLSearchParams()

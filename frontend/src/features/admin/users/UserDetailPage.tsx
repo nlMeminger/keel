@@ -11,7 +11,9 @@ import {
 } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
 import {
+  USER_STATUS_COLOR,
   useAdminUser,
   useDeleteAdminUser,
   useResetPassword,
@@ -19,8 +21,6 @@ import {
   useUpdateAdminUser,
   useUpdatePlaidAccess,
 } from './api'
-
-const STATUS_COLOR: Record<string, string> = { active: 'teal', suspended: 'red' }
 
 export function UserDetailPage() {
   const { userId } = useParams<{ userId: string }>()
@@ -62,12 +62,12 @@ export function UserDetailPage() {
     <Stack maw={600}>
       <Group justify="space-between">
         <Title order={1}>{user.email}</Title>
-        <Badge color={STATUS_COLOR[user.status]} variant="light">
+        <Badge color={USER_STATUS_COLOR[user.status]} variant="light">
           {user.status}
         </Badge>
       </Group>
 
-      <Paper withBorder p="md" radius="md">
+      <Paper withBorder p="md" radius="lg">
         <Stack gap="xs">
           <Text>
             <Text span fw={500}>
@@ -111,7 +111,7 @@ export function UserDetailPage() {
 
       <Group>
         <Button
-          color={isSuspended ? 'teal' : 'red'}
+          color={isSuspended ? POSITIVE_COLOR : 'red'}
           onClick={() => updateUser.mutate({ status: isSuspended ? 'active' : 'suspended' })}
           loading={updateUser.isPending}
         >
@@ -141,7 +141,7 @@ export function UserDetailPage() {
       )}
       {revokeSessions.isSuccess && <Text role="status">Sessions revoked.</Text>}
 
-      <Paper withBorder p="md" radius="md">
+      <Paper withBorder p="md" radius="lg">
         <Stack gap="sm">
           <Title order={3} size="h5">
             Plaid access

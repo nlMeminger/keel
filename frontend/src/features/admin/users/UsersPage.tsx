@@ -1,9 +1,8 @@
 import { Badge, Button, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { type AdminUser, useAdminUsers, useUpdateAdminUser } from './api'
-
-const STATUS_COLOR: Record<string, string> = { active: 'teal', suspended: 'red' }
+import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
+import { type AdminUser, USER_STATUS_COLOR, useAdminUsers, useUpdateAdminUser } from './api'
 
 function SuspendToggle({ user }: { user: AdminUser }) {
   const updateUser = useUpdateAdminUser(user.id)
@@ -13,7 +12,7 @@ function SuspendToggle({ user }: { user: AdminUser }) {
     <Button
       size="xs"
       variant="subtle"
-      color={isSuspended ? 'teal' : 'red'}
+      color={isSuspended ? POSITIVE_COLOR : 'red'}
       onClick={() => updateUser.mutate({ status: isSuspended ? 'active' : 'suspended' })}
       loading={updateUser.isPending}
     >
@@ -82,7 +81,7 @@ export function UsersPage() {
                   <Table.Td>{user.name}</Table.Td>
                   <Table.Td>{user.role}</Table.Td>
                   <Table.Td>
-                    <Badge color={STATUS_COLOR[user.status]} variant="light">
+                    <Badge color={USER_STATUS_COLOR[user.status]} variant="light">
                       {user.status}
                     </Badge>
                   </Table.Td>
