@@ -2,19 +2,7 @@ import { Badge, Button, Group, Stack, Text, Title } from '@mantine/core'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AccountRow } from '../accounts/AccountsPage'
 import { useAccounts } from '../accounts/api'
-import { type BankHealth, useBank, useBankSync, useUnlinkBank } from './api'
-
-const HEALTH_COLOR: Record<BankHealth, string> = {
-  healthy: 'teal',
-  needs_reauth: 'yellow',
-  error: 'red',
-}
-
-const HEALTH_LABEL: Record<BankHealth, string> = {
-  healthy: 'Healthy',
-  needs_reauth: 'Needs reauth',
-  error: 'Error',
-}
+import { BANK_HEALTH_COLOR, BANK_HEALTH_LABEL, useBank, useBankSync, useUnlinkBank } from './api'
 
 export function BankDetailPage() {
   const { bankId = '' } = useParams<{ bankId: string }>()
@@ -37,8 +25,8 @@ export function BankDetailPage() {
     <Stack>
       <Group justify="space-between">
         <Title order={1}>{bank.institution_name}</Title>
-        <Badge color={HEALTH_COLOR[bank.health]} variant="light">
-          {HEALTH_LABEL[bank.health]}
+        <Badge color={BANK_HEALTH_COLOR[bank.health]} variant="light">
+          {BANK_HEALTH_LABEL[bank.health]}
         </Badge>
       </Group>
       <Text size="sm" c="dimmed">

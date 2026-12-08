@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api-client'
 import { useJobPolling } from '../../hooks/use-job-polling'
 import type { PaginatedResponse } from '../../lib/pagination'
+import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import type { components } from '../../types/api'
 
 export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
@@ -11,6 +12,18 @@ export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
 // (ROADMAP.md Phase 7.1-7.3). Swap these for `components['schemas'][...]` once those land
 // and `npm run generate:types` picks up the real schemas.
 export type BankHealth = 'healthy' | 'needs_reauth' | 'error'
+
+export const BANK_HEALTH_COLOR: Record<BankHealth, string> = {
+  healthy: POSITIVE_COLOR,
+  needs_reauth: NEGATIVE_COLOR,
+  error: 'red',
+}
+
+export const BANK_HEALTH_LABEL: Record<BankHealth, string> = {
+  healthy: 'Healthy',
+  needs_reauth: 'Needs reauth',
+  error: 'Error',
+}
 
 export interface Bank {
   id: string

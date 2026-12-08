@@ -1,44 +1,45 @@
-import { Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Badge, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { IconBuildingBank } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
-import { type Bank, type BankHealth, useBankSync, useBanks, useUnlinkBank } from './api'
+import {
+  BANK_HEALTH_COLOR,
+  BANK_HEALTH_LABEL,
+  type Bank,
+  useBankSync,
+  useBanks,
+  useUnlinkBank,
+} from './api'
 import { LinkBankButton } from './LinkBankButton'
-
-const HEALTH_COLOR: Record<BankHealth, string> = {
-  healthy: 'teal',
-  needs_reauth: 'yellow',
-  error: 'red',
-}
-
-const HEALTH_LABEL: Record<BankHealth, string> = {
-  healthy: 'Healthy',
-  needs_reauth: 'Needs reauth',
-  error: 'Error',
-}
 
 function BankRow({ bank }: { bank: Bank }) {
   const { sync, isSyncing, syncError } = useBankSync(bank.id)
   const unlinkBank = useUnlinkBank()
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       <Group justify="space-between">
-        <Stack gap={2}>
-          <Text component={Link} to={`/banks/${bank.id}`} fw={500}>
-            {bank.institution_name}
-          </Text>
-          <Text size="sm" c="dimmed">
-            {bank.account_count} account{bank.account_count === 1 ? '' : 's'} ·{' '}
-            {bank.last_synced_at ? `last synced ${bank.last_synced_at}` : 'never synced'}
-          </Text>
-          {syncError && (
-            <Text role="alert" c="red" size="sm">
-              {syncError}
+        <Group gap="sm">
+          <ThemeIcon variant="light" color={BANK_HEALTH_COLOR[bank.health]} size="lg" radius="md">
+            <IconBuildingBank size={18} />
+          </ThemeIcon>
+          <Stack gap={2}>
+            <Text component={Link} to={`/banks/${bank.id}`} fw={600}>
+              {bank.institution_name}
             </Text>
-          )}
-        </Stack>
+            <Text size="sm" c="dimmed">
+              {bank.account_count} account{bank.account_count === 1 ? '' : 's'} ·{' '}
+              {bank.last_synced_at ? `last synced ${bank.last_synced_at}` : 'never synced'}
+            </Text>
+            {syncError && (
+              <Text role="alert" c="red" size="sm">
+                {syncError}
+              </Text>
+            )}
+          </Stack>
+        </Group>
         <Group gap="xs">
-          <Badge color={HEALTH_COLOR[bank.health]} variant="light">
-            {HEALTH_LABEL[bank.health]}
+          <Badge color={BANK_HEALTH_COLOR[bank.health]} variant="light">
+            {BANK_HEALTH_LABEL[bank.health]}
           </Badge>
           <Button size="xs" variant="subtle" onClick={sync} loading={isSyncing}>
             Sync now
