@@ -1,5 +1,7 @@
-import { Button, Checkbox, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Button, Checkbox, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { IconBell } from '@tabler/icons-react'
 import { useState } from 'react'
+import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useDismissNotification,
   useNotifications,
@@ -17,16 +19,21 @@ function NotificationRow({ notification }: { notification: Notification }) {
       component="li"
       withBorder
       p="md"
-      radius="md"
+      radius="lg"
       style={{ listStyle: 'none', opacity: isRead ? 0.6 : 1 }}
     >
       <Group justify="space-between" wrap="nowrap">
-        <Stack gap={2}>
-          <Text fw={500}>{notification.title}</Text>
-          <Text size="sm" c="dimmed">
-            {notification.body}
-          </Text>
-        </Stack>
+        <Group gap="sm" wrap="nowrap">
+          <ThemeIcon variant="light" color={isRead ? 'gray' : POSITIVE_COLOR} size="md" radius="md">
+            <IconBell size={16} />
+          </ThemeIcon>
+          <Stack gap={2}>
+            <Text fw={500}>{notification.title}</Text>
+            <Text size="sm" c="dimmed">
+              {notification.body}
+            </Text>
+          </Stack>
+        </Group>
         <Group gap="xs" wrap="nowrap">
           <Button
             size="sm"

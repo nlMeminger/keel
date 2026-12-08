@@ -7,9 +7,12 @@ import {
   Stack,
   Text,
   TextInput,
+  ThemeIcon,
   Title,
 } from '@mantine/core'
+import { IconCalendarRepeat } from '@tabler/icons-react'
 import { useState } from 'react'
+import { NEGATIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useCreateRecurringTransaction,
   useDeleteRecurringTransaction,
@@ -41,7 +44,7 @@ function CreateRecurringForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add recurring transaction
@@ -84,12 +87,15 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
   }
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       <Stack gap="xs">
         <Group justify="space-between">
-          <Group gap="xs">
+          <Group gap="sm">
+            <ThemeIcon variant="light" color="gray" size="md" radius="md">
+              <IconCalendarRepeat size={16} />
+            </ThemeIcon>
             <Text fw={500}>{recurring.name}</Text>
-            {recurring.is_bill && <Badge color="orange">Bill</Badge>}
+            {recurring.is_bill && <Badge color={NEGATIVE_COLOR}>Bill</Badge>}
           </Group>
           <Button
             size="sm"

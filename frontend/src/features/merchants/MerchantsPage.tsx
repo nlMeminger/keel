@@ -34,7 +34,7 @@ function CreateMerchantForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add merchant
@@ -68,7 +68,7 @@ function MerchantRow({ merchant }: { merchant: Merchant }) {
   }
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       {editing ? (
         <Group>
           <TextInput value={name} onChange={(e) => setName(e.target.value)} />

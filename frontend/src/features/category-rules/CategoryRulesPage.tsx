@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
 import { useJobPolling } from '../../hooks/use-job-polling'
+import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useApplyCategoryRules,
   useCreateCategoryRule,
@@ -56,7 +57,7 @@ function CreateRuleForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Stack>
         <Title order={2} size="h4">
           Add category rule
@@ -130,7 +131,7 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
   ].filter(Boolean)
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       <Group justify="space-between" wrap="nowrap">
         <Stack gap={2}>
           <Text fw={500}>→ {categoryName}</Text>
@@ -176,7 +177,7 @@ function ApplyRulesSection() {
       >
         Apply rules to uncategorized transactions
       </Button>
-      {job?.status === 'succeeded' && <Text c="teal">Done — transactions updated.</Text>}
+      {job?.status === 'succeeded' && <Text c={POSITIVE_COLOR}>Done — transactions updated.</Text>}
       {job?.status === 'failed' && <Text c="red">Failed: {job.error}</Text>}
       {(job?.status === 'pending' || job?.status === 'running') && (
         <Text c="dimmed">Applying…</Text>

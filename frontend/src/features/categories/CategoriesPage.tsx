@@ -33,7 +33,7 @@ function CreateCategoryForm() {
   }
 
   return (
-    <Paper withBorder p="lg" radius="md" component="form" onSubmit={handleSubmit}>
+    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
       <Group align="flex-end">
         <TextInput
           label="New category"
@@ -88,7 +88,7 @@ function CustomCategoryRow({
   const reassignOptions = allCategories.filter((c) => c.id !== category.id)
 
   return (
-    <Paper component="li" withBorder p="md" radius="md" style={{ listStyle: 'none' }}>
+    <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       {editing ? (
         <Group>
           <TextInput value={name} onChange={(e) => setName(e.target.value)} />
