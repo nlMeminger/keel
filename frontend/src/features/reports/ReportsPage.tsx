@@ -1,4 +1,5 @@
 import { Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useCashFlow,
   useCreditHealth,
@@ -61,8 +62,8 @@ function CashFlowSection() {
             <Table.Td>
               {point.period_start} – {point.period_end}
             </Table.Td>
-            <Table.Td c="teal">{point.inflow}</Table.Td>
-            <Table.Td c="red">{point.outflow}</Table.Td>
+            <Table.Td c={POSITIVE_COLOR}>{point.inflow}</Table.Td>
+            <Table.Td c={NEGATIVE_COLOR}>{point.outflow}</Table.Td>
           </Table.Tr>
         ))}
       </Table.Tbody>
@@ -179,8 +180,8 @@ function InvestmentsSection() {
                 holding.gain_loss == null
                   ? undefined
                   : Number(holding.gain_loss) < 0
-                    ? 'red'
-                    : 'teal'
+                    ? NEGATIVE_COLOR
+                    : POSITIVE_COLOR
               }
             >
               {holding.gain_loss ?? '—'}
@@ -197,28 +198,28 @@ export function ReportsPage() {
     <Stack>
       <Title order={1}>Reports</Title>
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
-        <Paper withBorder p="lg" radius="md">
+        <Paper withBorder p="lg" radius="lg">
           <Section title="Net worth history">
             <NetWorthHistorySection />
           </Section>
         </Paper>
-        <Paper withBorder p="lg" radius="md">
+        <Paper withBorder p="lg" radius="lg">
           <Section title="Cash flow">
             <CashFlowSection />
           </Section>
         </Paper>
-        <Paper withBorder p="lg" radius="md">
+        <Paper withBorder p="lg" radius="lg">
           <Section title="Spending by category (this month)">
             <SpendingByCategorySection />
           </Section>
         </Paper>
-        <Paper withBorder p="lg" radius="md">
+        <Paper withBorder p="lg" radius="lg">
           <Section title="Credit health">
             <CreditHealthSection />
           </Section>
         </Paper>
       </SimpleGrid>
-      <Paper withBorder p="lg" radius="md">
+      <Paper withBorder p="lg" radius="lg">
         <Section title="Investments">
           <InvestmentsSection />
         </Section>
