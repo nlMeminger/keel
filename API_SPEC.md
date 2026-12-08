@@ -42,22 +42,23 @@ This `Session` table is also what the admin `revoke-sessions` endpoint (§18) an
 
 Update-mode (`/plaid/link-token/update`) additionally requires a Plaid-side `user_id`, obtained via the idempotent `/user/create` (same `client_user_id` always returns the same `user_id`, so this is never a duplicate-creation risk) — Plaid began enforcing this on every update-mode request regardless of product usage, not just consumer-report-style products. `exchange-token` also triggers the initial accounts/holdings pull synchronously (see §3/§4) rather than waiting for the first sync job.
 
-## 3. Banks (linked connections)
+## 3. Banks (linked connections, Plaid or manual)
 | Method | Path | Description |
 |---|---|---|
-| GET | `/banks` | List linked banks for current user: institution, `health`, `last_synced_at`, `account_count` |
-| GET | `/banks/{bank_id}` | Same shape as one row above — linked accounts themselves come from `GET /accounts?bank_id=`, not nested here |
-| DELETE | `/banks/{bank_id}` | Unlink a bank — calls Plaid's `item/remove`, then soft-deletes the `Plaid_item` (`removed_at` set, row retained rather than dropped, so a later ghost-item check has something to verify against, see §17/§18) |
-| POST | `/banks/{bank_id}/sync` | Force an immediate sync for this bank — returns `202` + job id (see §16) |
+| GET | `/banks` | List every bank for the current user, Plaid-linked and manual together: `is_plaid_linked`, institution (`institution_id`/`institution_name`, Plaid-linked only) or `name` (manual only), `health`, `last_synced_at`, `account_count` |
+| GET | `/banks/{bank_id}` | Same shape as one row above — its accounts themselves come from `GET /accounts?bank_id=`, not nested here |
+| POST | `/banks` | Create a manual (non-Plaid) bank — `{ name }`. Linking a real bank still goes through Plaid Link + `POST /plaid/exchange-token` (§2), not this route |
+| DELETE | `/banks/{bank_id}` | Unlink a bank. Plaid-linked: calls Plaid's `item/remove`, then soft-deletes the `Plaid_item` (`removed_at` set, row retained rather than dropped, so a later ghost-item check has something to verify against, see §17/§18). Manual: nothing to clean up on Plaid's side, so this is just the `Bank` row. Either way its accounts are deactivated and lose their `bank_id` |
+| POST | `/banks/{bank_id}/sync` | Force an immediate sync for this bank — returns `202` + job id (see §16). `400` (`not_plaid_linked`) for a manual bank — there's nothing for Plaid to sync |
 
-**Frontend**: `/banks` is a top-level nav item (above Accounts — it's connection management, not financial data). It lists every linked `Bank`: institution name, a `health` badge (`healthy`/`needs_reauth`/`error`, see [SPEC.md §5](SPEC.md#5-data-model-notes)), `last_synced_at`, and account count, with per-bank "Sync now" (→ the `POST .../sync` route above, polled via the existing job contract, [§16](#16-sync--background-jobs) — not a new polling mechanism) and "Unlink" actions. Clicking a bank opens `/banks/{bank_id}`: the same header plus the accounts belonging to it (`GET /accounts?bank_id=`, reusing the account-row rendering `/accounts` already has, not a second account UI). Clicking an account there forwards to `/accounts/{account_id}` — a per-account detail route that doesn't exist yet (today's `/accounts` is a single flat list with no per-account URL). Once `Account.bank_id` exists (7.3), each Plaid-linked row on the flat `/accounts` list also carries a small bank-name badge linking back to `/banks/{bank_id}`, so the two pages cross-link both ways. Manual (non-Plaid) accounts never appear on `/banks` — they have no `Bank` to group under, and keep living only on `/accounts`.
+**Frontend**: `/banks` is a top-level nav item (above Accounts — it's connection management, not financial data). It lists every bank the user has, Plaid-linked and manual together: institution/bank name, a `health` badge (`healthy`/`needs_reauth`/`error`, Plaid-linked only — see [SPEC.md §5](SPEC.md#5-data-model-notes)) or a "Manual" badge, `last_synced_at`, and its accounts nested directly underneath (`GET /accounts?bank_id=`, reusing the account-row rendering `/accounts` already has, not a second account UI), plus a trailing section for any account with no `bank_id` at all. Two ways to add a bank: "Link a bank" (Plaid Link, unchanged) or "Add bank manually" (`POST /banks` above). Per-bank actions are gated on `is_plaid_linked`: "Sync now" (→ the `POST .../sync` route, polled via the existing job contract, [§16](#16-sync--background-jobs) — not a new polling mechanism) only shows for a Plaid-linked bank. "Unlink" shows for both. Clicking a bank opens `/banks/{bank_id}` for the same information as its own page. Clicking an account forwards to `/accounts/{account_id}`. Each account's create flow also requires picking or creating a bank (not enforced at the API layer — see [SPEC.md §5](SPEC.md#5-data-model-notes) for why).
 
 ## 4. Accounts
 | Method | Path | Description |
 |---|---|---|
 | GET | `/accounts` | List accounts (filter: `type`, `bank_id`, `active`) |
 | GET | `/accounts/{account_id}` | Account detail |
-| POST | `/accounts` | Create a manual (non-Plaid) account |
+| POST | `/accounts` | Create a manual (non-Plaid) account. Optional `bank_id` to group it under an existing bank (manual or Plaid-linked, must belong to the caller) — optional at the API layer since plenty of callers (bulk import, test fixtures) have nothing to do with bank bookkeeping, but the account-creation UI always requires picking or creating one (see [SPEC.md §5](SPEC.md#5-data-model-notes)) |
 | PATCH | `/accounts/{account_id}` | Update account (name, type-specific fields) |
 | DELETE | `/accounts/{account_id}` | Delete/deactivate an account |
 
