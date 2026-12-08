@@ -3,6 +3,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   SimpleGrid,
@@ -12,10 +13,13 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
+import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../lib/api-client'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
+import { useBanks, useCreateBank } from '../banks/api'
 import {
   ACCOUNT_GROUP_ORDER,
   ACCOUNT_TYPE_META,
@@ -34,18 +38,33 @@ import {
 } from './api'
 import { HoldingsSection } from './HoldingsSection'
 
+const NEW_BANK_SENTINEL = '__new__'
+
 function CreateAccountForm() {
+  const [opened, { open, close }] = useDisclosure(false)
+  const { data: banks } = useBanks()
   const createAccount = useCreateAccount()
+  const createBank = useCreateBank()
   const [name, setName] = useState('')
   const [accountType, setAccountType] = useState<AccountType>('checking')
   const [balance, setBalance] = useState('0')
   const [detail, setDetail] = useState<Record<string, string>>({})
+  const [bankId, setBankId] = useState('')
+  const [newBankName, setNewBankName] = useState('')
 
   function handleDetailChange(key: string, value: string) {
     setDetail((prev) => ({ ...prev, [key]: value }))
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  function resetForm() {
+    setName('')
+    setBalance('0')
+    setDetail({})
+    setBankId('')
+    setNewBankName('')
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const numericDetail: Record<string, number | string> = {}
     for (const field of DETAIL_FIELDS[accountType]) {
@@ -54,66 +73,103 @@ function CreateAccountForm() {
       numericDetail[field.key] =
         field.key === 'servicer' || field.key === 'account_subtype' ? raw : Number(raw)
     }
+    const resolvedBankId =
+      bankId === NEW_BANK_SENTINEL
+        ? (await createBank.mutateAsync({ name: newBankName })).id
+        : bankId
     const input: AccountCreateInput = {
       name,
       account_type: accountType,
       balance,
       detail: numericDetail,
+      bank_id: resolvedBankId,
     }
     createAccount.mutate(input, {
       onSuccess: () => {
-        setName('')
-        setBalance('0')
-        setDetail({})
+        resetForm()
+        close()
       },
     })
   }
 
+  const bankOptions = [
+    { value: '', label: 'Select a bank…' },
+    ...(banks ?? []).map((bank) => ({
+      value: bank.id,
+      label: (bank.is_plaid_linked ? bank.institution_name : bank.name) ?? 'Bank',
+    })),
+    { value: NEW_BANK_SENTINEL, label: '+ Create new bank…' },
+  ]
+
+  const error = createAccount.isError
+    ? createAccount.error instanceof ApiError
+      ? createAccount.error.message
+      : 'Failed to create account.'
+    : createBank.isError
+      ? 'Failed to create the new bank.'
+      : null
+
   return (
-    <Paper withBorder p="lg" radius="lg" component="form" onSubmit={handleSubmit}>
-      <Stack>
-        <Title order={2} size="h4">
-          Add account
-        </Title>
-        <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-        <NativeSelect
-          label="Type"
-          value={accountType}
-          onChange={(e) => {
-            setAccountType(e.target.value as AccountType)
-            setDetail({})
-          }}
-          data={ACCOUNT_TYPES.map((type) => ({ value: type, label: type }))}
-        />
-        <TextInput
-          label="Balance"
-          type="number"
-          step="0.01"
-          value={balance}
-          onChange={(e) => setBalance(e.target.value)}
-          required
-        />
-        {DETAIL_FIELDS[accountType].map((field) => (
-          <TextInput
-            key={field.key}
-            label={field.label}
-            value={detail[field.key] ?? ''}
-            onChange={(e) => handleDetailChange(field.key, e.target.value)}
-            required={field.required}
+    <>
+      <Button leftSection={<IconPlus size={16} />} onClick={open}>
+        Add account
+      </Button>
+      <Modal opened={opened} onClose={close} title="Add account">
+        <Stack component="form" onSubmit={handleSubmit}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+          <NativeSelect
+            label="Type"
+            value={accountType}
+            onChange={(e) => {
+              setAccountType(e.target.value as AccountType)
+              setDetail({})
+            }}
+            data={ACCOUNT_TYPES.map((type) => ({ value: type, label: type }))}
           />
-        ))}
-        {createAccount.isError && (
-          <Text role="alert" c="red" size="sm">
-            {createAccount.error instanceof ApiError
-              ? createAccount.error.message
-              : 'Failed to create account.'}
-          </Text>
-        )}
-        <Button type="submit" loading={createAccount.isPending}>
-          Add account
-        </Button>
-      </Stack>
-    </Paper>
+          <TextInput
+            label="Balance"
+            type="number"
+            step="0.01"
+            value={balance}
+            onChange={(e) => setBalance(e.target.value)}
+            required
+          />
+          {DETAIL_FIELDS[accountType].map((field) => (
+            <TextInput
+              key={field.key}
+              label={field.label}
+              value={detail[field.key] ?? ''}
+              onChange={(e) => handleDetailChange(field.key, e.target.value)}
+              required={field.required}
+            />
+          ))}
+          <NativeSelect
+            label="Bank"
+            value={bankId}
+            onChange={(e) => setBankId(e.target.value)}
+            data={bankOptions}
+            required
+          />
+          {bankId === NEW_BANK_SENTINEL && (
+            <TextInput
+              label="New bank name"
+              placeholder="e.g. Local Credit Union"
+              value={newBankName}
+              onChange={(e) => setNewBankName(e.target.value)}
+              required
+            />
+          )}
+          {error && (
+            <Text role="alert" c="red" size="sm">
+              {error}
+            </Text>
+          )}
+          <Button type="submit" loading={createAccount.isPending || createBank.isPending}>
+            Create account
+          </Button>
+        </Stack>
+      </Modal>
+    </>
   )
 }
 
