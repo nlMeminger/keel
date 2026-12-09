@@ -170,11 +170,19 @@ def revoke_other_sessions(db: DbSession, user: User, keep_token_hash: str | None
     db.commit()
 
 
-def update_profile(db: DbSession, user: User, name: str | None, timezone: str | None) -> User:
+def update_profile(
+    db: DbSession,
+    user: User,
+    name: str | None,
+    timezone: str | None,
+    dashboard_layout: list[dict[str, object]] | None = None,
+) -> User:
     if name is not None:
         user.name = name
     if timezone is not None:
         user.timezone = timezone
+    if dashboard_layout is not None:
+        user.dashboard_layout = dashboard_layout
     db.commit()
     db.refresh(user)
     return user

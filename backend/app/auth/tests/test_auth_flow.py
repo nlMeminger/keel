@@ -203,3 +203,65 @@ def test_patch_me_updates_name_and_timezone(client: TestClient) -> None:
     assert patch_resp.status_code == 200
     assert patch_resp.json()["data"]["name"] == "Updated"
     assert patch_resp.json()["data"]["timezone"] == "America/New_York"
+
+
+def _register_and_login(client: TestClient, email: str) -> dict[str, str]:
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "correct-password", "name": "Tester"},
+    )
+    login_resp = client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "correct-password"}
+    )
+    token = login_resp.json()["data"]["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_get_me_has_no_dashboard_layout_for_a_new_user(client: TestClient) -> None:
+    headers = _register_and_login(client, "dashboard-new@example.com")
+    resp = client.get("/api/v1/auth/me", headers=headers)
+    assert resp.json()["data"]["dashboard_layout"] is None
+
+
+def test_patch_me_round_trips_a_dashboard_layout(client: TestClient) -> None:
+    headers = _register_and_login(client, "dashboard-roundtrip@example.com")
+    layout = [
+        {"id": "budgets", "visible": True, "size": "wide"},
+        {"id": "net_worth", "visible": False, "size": "normal"},
+    ]
+
+    patch_resp = client.patch("/api/v1/auth/me", json={"dashboard_layout": layout}, headers=headers)
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["data"]["dashboard_layout"] == layout
+
+    get_resp = client.get("/api/v1/auth/me", headers=headers)
+    assert get_resp.json()["data"]["dashboard_layout"] == layout
+
+
+def test_patch_me_omitting_dashboard_layout_leaves_it_unchanged(client: TestClient) -> None:
+    headers = _register_and_login(client, "dashboard-unchanged@example.com")
+    layout = [{"id": "budgets", "visible": True, "size": "wide"}]
+    client.patch("/api/v1/auth/me", json={"dashboard_layout": layout}, headers=headers)
+
+    patch_resp = client.patch("/api/v1/auth/me", json={"name": "New Name"}, headers=headers)
+    assert patch_resp.json()["data"]["dashboard_layout"] == layout
+
+
+def test_patch_me_rejects_an_unknown_tile_id(client: TestClient) -> None:
+    headers = _register_and_login(client, "dashboard-unknown@example.com")
+    resp = client.patch(
+        "/api/v1/auth/me",
+        json={"dashboard_layout": [{"id": "not_a_real_tile"}]},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+
+
+def test_patch_me_rejects_duplicate_tile_ids(client: TestClient) -> None:
+    headers = _register_and_login(client, "dashboard-dup@example.com")
+    resp = client.patch(
+        "/api/v1/auth/me",
+        json={"dashboard_layout": [{"id": "budgets"}, {"id": "budgets"}]},
+        headers=headers,
+    )
+    assert resp.status_code == 422

@@ -151,5 +151,12 @@ def get_me(user: User = Depends(get_current_user)) -> dict[str, UserPublic]:
 def update_me(
     body: MeUpdateRequest, db: DbSession = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict[str, UserPublic]:
-    updated = service.update_profile(db, user, name=body.name, timezone=body.timezone)
+    dashboard_layout = (
+        [tile.model_dump() for tile in body.dashboard_layout]
+        if body.dashboard_layout is not None
+        else None
+    )
+    updated = service.update_profile(
+        db, user, name=body.name, timezone=body.timezone, dashboard_layout=dashboard_layout
+    )
     return {"data": UserPublic.model_validate(updated)}

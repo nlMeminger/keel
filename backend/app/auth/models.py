@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -20,6 +20,10 @@ class User(Base):
     password_hash: Mapped[str]
     name: Mapped[str]
     timezone: Mapped[str] = mapped_column(default="UTC", server_default="UTC")
+    # Dashboard tile order/visibility/size (frontend/src/lib/dashboard-layout.ts). `None` means
+    # "use the default (Overview) layout" rather than storing that default explicitly, so the
+    # default can change later without a migration touching every existing user.
+    dashboard_layout: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB, default=None)
 
     role: Mapped[str] = mapped_column(default="user", server_default="user")
     status: Mapped[str] = mapped_column(default="active", server_default="active")
