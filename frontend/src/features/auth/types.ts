@@ -1,3 +1,5 @@
+import type { TileConfig } from '../../lib/dashboard-layout'
+
 export interface User {
   id: string
   email: string
@@ -6,6 +8,7 @@ export interface User {
   role: string
   status: string
   must_change_password: boolean
+  dashboard_layout: TileConfig[] | null
   created_at: string
 }
 

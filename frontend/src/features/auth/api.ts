@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
 import { setAccessToken } from '../../lib/auth'
+import type { TileConfig } from '../../lib/dashboard-layout'
 import type { SessionSummary, User } from './types'
 
 export function useRegister() {
@@ -51,7 +52,7 @@ export function useMe() {
 export function useUpdateMe() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name?: string; timezone?: string }) =>
+    mutationFn: (input: { name?: string; timezone?: string; dashboard_layout?: TileConfig[] }) =>
       apiFetch<{ data: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(input) }),
     onSuccess: (result) => queryClient.setQueryData(['me'], result.data),
   })
