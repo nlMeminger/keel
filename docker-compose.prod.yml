@@ -1,0 +1,18 @@
+# Overlay to point the app at the real-data database instead of the dev one.
+# Opt-in and explicit: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up`.
+# docker-compose.yml alone always targets "keel" (dev), never real data by accident.
+services:
+  backend:
+    environment:
+      DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
+      ENVIRONMENT: production
+
+  celery-worker:
+    environment:
+      DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
+      ENVIRONMENT: production
+
+  celery-beat:
+    environment:
+      DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
+      ENVIRONMENT: production
