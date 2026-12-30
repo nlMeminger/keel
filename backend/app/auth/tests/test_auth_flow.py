@@ -265,3 +265,102 @@ def test_patch_me_rejects_duplicate_tile_ids(client: TestClient) -> None:
         headers=headers,
     )
     assert resp.status_code == 422
+
+
+def test_change_password_succeeds_and_old_password_stops_working(client: TestClient) -> None:
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "changepw@example.com", "password": "original-password", "name": "C"},
+    )
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw@example.com", "password": "original-password"},
+    )
+    headers = {"Authorization": f"Bearer {login_resp.json()['data']['access_token']}"}
+
+    change_resp = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "original-password", "new_password": "brand-new-password"},
+        headers=headers,
+    )
+    assert change_resp.status_code == 200
+
+    old_password_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw@example.com", "password": "original-password"},
+    )
+    assert old_password_login.status_code == 401
+
+    new_password_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw@example.com", "password": "brand-new-password"},
+    )
+    assert new_password_login.status_code == 200
+    assert new_password_login.json()["data"]["user"]["must_change_password"] is False
+
+
+def test_change_password_rejects_wrong_current_password(client: TestClient) -> None:
+    headers = _register_and_login(client, "changepw-wrong@example.com")
+    resp = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "not-the-real-password", "new_password": "brand-new-password"},
+        headers=headers,
+    )
+    assert resp.status_code == 401
+
+
+def test_change_password_rejects_short_new_password(client: TestClient) -> None:
+    headers = _register_and_login(client, "changepw-short@example.com")
+    resp = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "correct-password", "new_password": "short"},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+
+
+def test_change_password_requires_auth(client: TestClient) -> None:
+    resp = client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "a", "new_password": "brand-new-password"},
+    )
+    assert resp.status_code == 401
+
+
+def test_change_password_revokes_other_sessions_but_keeps_current(client: TestClient) -> None:
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "changepw-sessions@example.com",
+            "password": "correct-password",
+            "name": "S",
+        },
+    )
+    client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw-sessions@example.com", "password": "correct-password"},
+    )
+    other_session_refresh_cookie = client.cookies["refresh_token"]
+
+    # A second login starts a second session, overwriting the cookie jar with its own cookie.
+    second_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "changepw-sessions@example.com", "password": "correct-password"},
+    )
+    current_headers = {"Authorization": f"Bearer {second_login.json()['data']['access_token']}"}
+
+    client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "correct-password", "new_password": "brand-new-password"},
+        headers=current_headers,
+    )
+
+    # The other (first) session's refresh token is now revoked.
+    client.cookies.set("refresh_token", other_session_refresh_cookie)
+    other_refresh_resp = client.post("/api/v1/auth/refresh")
+    assert other_refresh_resp.status_code == 401
+
+    # The current (second) session's own refresh token still works.
+    client.cookies.set("refresh_token", second_login.cookies["refresh_token"])
+    current_refresh_resp = client.post("/api/v1/auth/refresh")
+    assert current_refresh_resp.status_code == 200

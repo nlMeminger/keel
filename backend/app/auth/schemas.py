@@ -42,6 +42,11 @@ class DashboardTileConfig(BaseModel):
         return self
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8)
+
+
 class MeUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1)
     timezone: str | None = None

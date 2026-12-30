@@ -170,6 +170,19 @@ def revoke_other_sessions(db: DbSession, user: User, keep_token_hash: str | None
     db.commit()
 
 
+def change_password(
+    db: DbSession, user: User, current_password: str, new_password: str
+) -> None:
+    """Self-service password change (API_SPEC.md §1) — the only other way to set a
+    password is an admin's forced reset (app/admin/service.py::reset_password), which this
+    also clears must_change_password for."""
+    if not verify_password(current_password, user.password_hash):
+        raise AppError(401, "invalid_credentials", "Current password is incorrect.")
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    db.commit()
+
+
 def update_profile(
     db: DbSession,
     user: User,
