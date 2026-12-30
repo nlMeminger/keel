@@ -27,6 +27,8 @@
 
 **Deployment:** Undecided — keep it portable. Docker Compose for local/self-hosted now, structured so it can move to a cloud platform (Fly.io/Railway/Render) later without rearchitecting. Decide at build time.
 
+**Local prod/dev/test data separation:** The dev Postgres server hosts three sibling databases rather than one — `keel` (dev data), `keel_test` (wiped and recreated per test run, see `conftest.py`), and `keel_prod` (real financial data, migrated via the same Alembic history as the other two). `docker-compose.yml` alone always targets `keel`; `docker compose -f docker-compose.yml -f docker-compose.prod.yml up` opts in to `keel_prod` explicitly. This keeps real data out of the path application code runs against by default, without standing up a second server or deployment target — that's still deferred to D2/Phase 9.
+
 ## 4. Feature scope
 
 All feature areas below are in scope for v1 — this is the full feature set, not a trimmed-down MVP.
