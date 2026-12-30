@@ -58,6 +58,15 @@ export function useUpdateMe() {
   })
 }
 
+export function useChangePassword() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { current_password: string; new_password: string }) =>
+      apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify(input) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['me'] }),
+  })
+}
+
 export function useSessions() {
   return useQuery({
     queryKey: ['sessions'],

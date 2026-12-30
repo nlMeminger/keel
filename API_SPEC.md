@@ -28,6 +28,7 @@ Scope: endpoint design only, no implementation. Builds on [SPEC.md](SPEC.md) —
 | DELETE | `/auth/sessions` | Revoke every session except the current one ("log out everywhere else") |
 | GET | `/auth/me` | Current user profile |
 | PATCH | `/auth/me` | Update own profile/settings (timezone, name); always acts on the token's identity |
+| POST | `/auth/change-password` | Self-service password change: `{ current_password, new_password }`. Requires the current password (not just a valid access token) and clears `must_change_password`. Revokes every other session, same as an admin-initiated reset |
 
 **Refresh-token theft detection:** if a *revoked* session's token is ever presented again (a replayed/stolen token — rotation means a legitimate client would never do this), the entire `family_id` is revoked immediately, not just that one row, forcing a real re-login. Access tokens are short-lived (~15 min, stateless JWT); refresh tokens are opaque values with only their hash stored (same pattern as passwords and API tokens below), sliding ~30-day expiry capped at 90 days absolute.
 

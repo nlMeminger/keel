@@ -20,6 +20,7 @@ import { NotificationsPage } from './features/notifications/NotificationsPage'
 import { RecurringTransactionsPage } from './features/recurring-transactions/RecurringTransactionsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
+import { ChangePasswordPage } from './features/auth/ChangePasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { SessionsPage } from './features/auth/SessionsPage'
@@ -47,6 +48,7 @@ function App() {
           <Route path="/recurring-transactions" element={<RecurringTransactionsPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/settings/sessions" element={<SessionsPage />} />
+          <Route path="/settings/password" element={<ChangePasswordPage />} />
           <Route element={<AdminRoute />}>
             <Route path="/admin/users" element={<UsersPage />} />
             <Route path="/admin/users/:userId" element={<UserDetailPage />} />

@@ -23,6 +23,7 @@ import {
   IconChevronDown,
   IconClipboardList,
   IconDevices,
+  IconKey,
   IconLayoutDashboard,
   IconLogout,
   IconMoon,
@@ -53,6 +54,7 @@ const navItems = [
   { to: '/assets', label: 'Assets', icon: IconPigMoney },
   { to: '/notifications', label: 'Notifications', icon: IconBell },
   { to: '/settings/sessions', label: 'Sessions', icon: IconDevices },
+  { to: '/settings/password', label: 'Change password', icon: IconKey },
 ]
 
 const adminNavItems = [

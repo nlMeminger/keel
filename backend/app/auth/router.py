@@ -9,6 +9,7 @@ from app.auth import service
 from app.auth.models import User
 from app.auth.schemas import (
     AccessTokenData,
+    ChangePasswordRequest,
     LoginRequest,
     LoginResponseData,
     MeUpdateRequest,
@@ -136,6 +137,24 @@ def revoke_session(
 def revoke_other_sessions(
     request: Request, db: DbSession = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict[str, SuccessResponse]:
+    raw_token = request.cookies.get(service.REFRESH_COOKIE_NAME)
+    keep_hash = hash_token(raw_token) if raw_token is not None else None
+    service.revoke_other_sessions(db, user, keep_hash)
+    return {"data": SuccessResponse()}
+
+
+@router.post("/change-password", response_model=Envelope[SuccessResponse])
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    db: DbSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, SuccessResponse]:
+    service.change_password(
+        db, user, current_password=body.current_password, new_password=body.new_password
+    )
+    # Keep the session making this request alive; force every other one to re-login, same as
+    # an admin-initiated reset (app/admin/service.py::reset_password) does.
     raw_token = request.cookies.get(service.REFRESH_COOKIE_NAME)
     keep_hash = hash_token(raw_token) if raw_token is not None else None
     service.revoke_other_sessions(db, user, keep_hash)
