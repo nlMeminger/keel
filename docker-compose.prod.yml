@@ -6,13 +6,19 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
       ENVIRONMENT: production
+      PLAID_ENV: production
+      PLAID_SECRET: ${PLAID_SECRET_PROD:-}
 
   celery-worker:
     environment:
       DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
       ENVIRONMENT: production
+      PLAID_ENV: production
+      PLAID_SECRET: ${PLAID_SECRET_PROD:-}
 
   celery-beat:
     environment:
       DATABASE_URL: postgresql+psycopg://keel:keel@postgres:5432/keel_prod
       ENVIRONMENT: production
+      PLAID_ENV: production
+      PLAID_SECRET: ${PLAID_SECRET_PROD:-}
