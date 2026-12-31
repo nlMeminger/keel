@@ -32,6 +32,7 @@ import {
   IconSun,
   IconTags,
   IconTarget,
+  IconUser,
   IconUsers,
   IconWallet,
   IconWand,
@@ -99,6 +100,13 @@ export function AppLayout() {
               </Menu.Target>
               <Menu.Dropdown>
                 {user && <Menu.Label>{user.name}</Menu.Label>}
+                <Menu.Item
+                  component={Link}
+                  to="/settings/profile"
+                  leftSection={<IconUser size={16} />}
+                >
+                  Profile
+                </Menu.Item>
                 <Menu.Item
                   leftSection={<IconLogout size={16} />}
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}

@@ -122,6 +122,17 @@ const pages: PageCase[] = [
           .click(),
     },
   },
+  {
+    route: '/settings/profile',
+    heading: 'Profile',
+    states: {
+      'username saved': async (page) => {
+        await page.getByLabel('Username').fill('a-new-username')
+        await page.getByRole('button', { name: 'Save' }).click()
+        await expect(page.getByRole('status')).toBeVisible()
+      },
+    },
+  },
   { route: '/settings/sessions', heading: 'Active sessions' },
   { route: '/settings/password', heading: 'Change password' },
   { route: '/admin/users', heading: 'Users' },
