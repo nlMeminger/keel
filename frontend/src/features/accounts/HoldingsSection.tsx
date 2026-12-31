@@ -84,7 +84,8 @@ export function HoldingsSection({ accountId }: { accountId: string }) {
             <Paper key={holding.id} withBorder p="sm" radius="sm">
               <Group justify="space-between">
                 <Text size="sm">
-                  {holding.symbol} — {holding.quantity} units, cost basis {holding.cost_basis}
+                  {holding.symbol} — {holding.quantity} units, cost basis{' '}
+                  {holding.cost_basis ?? 'unknown'}
                   {holding.current_value && ` (current value ${holding.current_value})`}
                 </Text>
                 {holding.source === 'manual' && (

@@ -2238,7 +2238,7 @@ export interface components {
       /** Quantity */
       quantity: string
       /** Cost Basis */
-      cost_basis: string
+      cost_basis: string | null
       /** Current Value */
       current_value: string | null
       /** Gain Loss */
@@ -2267,7 +2267,7 @@ export interface components {
       /** Quantity */
       quantity: string
       /** Cost Basis */
-      cost_basis: string
+      cost_basis: string | null
       /** Current Value */
       current_value: string | null
       /** Source */

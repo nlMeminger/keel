@@ -173,7 +173,7 @@ function InvestmentsSection() {
           <Table.Tr key={holding.id}>
             <Table.Td>{holding.symbol}</Table.Td>
             <Table.Td>{holding.quantity}</Table.Td>
-            <Table.Td>{holding.cost_basis}</Table.Td>
+            <Table.Td>{holding.cost_basis ?? '—'}</Table.Td>
             <Table.Td>{holding.current_value ?? '—'}</Table.Td>
             <Table.Td
               c={
