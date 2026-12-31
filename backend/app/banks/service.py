@@ -2,7 +2,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import TypeVar
 
 from plaid.api.plaid_api import PlaidApi
@@ -27,6 +27,7 @@ from app.core.plaid_client import (
     plaid_error_to_app_error,
 )
 from app.holdings.models import Holding
+from app.metrics.models import Metric
 
 T = TypeVar("T")
 
@@ -149,6 +150,32 @@ def _detail_for_account(account_type: str, plaid_account: AccountBase) -> dict[s
     return {}
 
 
+def _record_balance_history(db: DbSession, account: Account, balance_changed: bool) -> None:
+    """Adds an account_balance Metric for a just-synced account if its balance changed, or if
+    it has no history at all yet (newly linked, or linked before sync recorded history).
+    Balances sync hourly, so an unchanged one is skipped rather than adding a row each time.
+
+    Doesn't commit — the caller saves the entry together with the balance itself, so the two
+    can never disagree."""
+    if not balance_changed:
+        has_history = db.scalar(
+            select(Metric.id)
+            .where(Metric.account_id == account.id, Metric.type == "account_balance")
+            .limit(1)
+        )
+        if has_history is not None:
+            return
+    db.add(
+        Metric(
+            user_id=account.user_id,
+            type="account_balance",
+            value=account.balance,
+            date=datetime.now(UTC).date(),
+            account_id=account.id,
+        )
+    )
+
+
 def pull_accounts_and_holdings(
     db: DbSession, user: User, bank: Bank, item: PlaidItem
 ) -> list[Account]:
@@ -172,16 +199,22 @@ def pull_accounts_and_holdings(
         plaid_subtype = getattr(plaid_account.subtype, "value", None)
         account_type = _map_account_type(plaid_type, plaid_subtype)
         current_balance = plaid_account.balances.current
-        balance = Decimal(str(current_balance)) if current_balance is not None else Decimal("0")
+        # Rounded to cents, as the column stores it — otherwise a balance Plaid reports with
+        # more decimals would look changed on every sync.
+        balance = Decimal(str(current_balance if current_balance is not None else 0)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
         existing = db.scalar(
             select(Account).where(Account.plaid_account_id == plaid_account.account_id)
         )
         if existing is not None:
+            balance_changed = existing.balance != balance
             existing.name = plaid_account.name
             existing.balance = balance
             existing.bank_id = bank.id
             existing.is_active = True
+            _record_balance_history(db, existing, balance_changed)
             accounts.append(existing)
         else:
             account = Account(
@@ -195,6 +228,8 @@ def pull_accounts_and_holdings(
                 plaid_account_id=plaid_account.account_id,
             )
             db.add(account)
+            db.flush()  # the history entry below needs the new account's id
+            _record_balance_history(db, account, balance_changed=True)
             accounts.append(account)
     db.commit()
     for account in accounts:
