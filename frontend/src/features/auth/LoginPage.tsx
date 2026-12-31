@@ -5,7 +5,7 @@ import { ApiError } from '../../lib/api-client'
 import { useLogin } from './api'
 
 export function LoginPage() {
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
   const login = useLogin()
@@ -13,7 +13,7 @@ export function LoginPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     login.mutate(
-      { email, password },
+      { identifier, password },
       {
         onSuccess: () => navigate('/'),
       },
@@ -29,10 +29,15 @@ export function LoginPage() {
         <form onSubmit={handleSubmit}>
           <Stack>
             <TextInput
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
+              label="Email or username"
+              type="text"
+              autoComplete="username"
+              // Phones capitalize the first letter of a plain text field, and email lookup is
+              // case-sensitive.
+              autoCapitalize="none"
+              spellCheck={false}
+              value={identifier}
+              onChange={(event) => setIdentifier(event.currentTarget.value)}
               required
             />
             <PasswordInput

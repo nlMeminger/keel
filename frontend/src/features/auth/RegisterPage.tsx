@@ -3,9 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../lib/api-client'
 import { useRegister } from './api'
+import { UsernameInput } from './UsernameInput'
 
 export function RegisterPage() {
   const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const navigate = useNavigate()
@@ -14,7 +16,7 @@ export function RegisterPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     register.mutate(
-      { email, password, name },
+      { email, password, name, username: username || null },
       {
         onSuccess: () => navigate('/login'),
       },
@@ -42,6 +44,7 @@ export function RegisterPage() {
               onChange={(event) => setEmail(event.currentTarget.value)}
               required
             />
+            <UsernameInput label="Username (optional)" value={username} onChange={setUsername} />
             <PasswordInput
               label="Password"
               minLength={8}

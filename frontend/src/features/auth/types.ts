@@ -3,6 +3,7 @@ import type { TileConfig } from '../../lib/dashboard-layout'
 export interface User {
   id: string
   email: string
+  username: string | null
   name: string
   timezone: string
   role: string

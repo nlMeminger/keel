@@ -27,6 +27,7 @@ describe('RegisterPage', () => {
             data: {
               id: 'u1',
               email: 'new@example.com',
+              username: null,
               name: 'New',
               timezone: 'UTC',
               role: 'user',
@@ -66,5 +67,40 @@ describe('RegisterPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Register' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists')
+  })
+
+  // Fills in the required fields, then the username, and submits. Returns the bodies sent.
+  async function registerWithUsername(username: string) {
+    const bodies: unknown[] = []
+    server.use(
+      http.post('/api/v1/auth/register', async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ data: { id: 'u1' } }, { status: 201 })
+      }),
+    )
+    renderRegisterPage()
+    await userEvent.type(screen.getByLabelText('Name'), 'New User')
+    await userEvent.type(screen.getByLabelText('Email'), 'new@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'correct-password')
+    if (username) await userEvent.type(screen.getByLabelText('Username (optional)'), username)
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }))
+    return bodies
+  }
+
+  it.each([
+    ['new.user ', 'new.user'],
+    ['', null],
+  ])('registers with username %j sent as %j', async (typed, sent) => {
+    const bodies = await registerWithUsername(typed)
+    expect(await screen.findByText('Landed on login')).toBeInTheDocument()
+    expect(bodies).toEqual([
+      { email: 'new@example.com', password: 'correct-password', name: 'New User', username: sent },
+    ])
+  })
+
+  it.each(['ab', 'new@user', '.new'])('does not submit the invalid username %j', async (typed) => {
+    const bodies = await registerWithUsername(typed)
+    expect(screen.getByLabelText('Username (optional)')).toBeInvalid()
+    expect(bodies).toEqual([])
   })
 })

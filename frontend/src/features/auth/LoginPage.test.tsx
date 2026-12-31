@@ -28,6 +28,7 @@ describe('LoginPage', () => {
             user: {
               id: 'u1',
               email: 'a@example.com',
+              username: null,
               name: 'Ada',
               timezone: 'UTC',
               role: 'user',
@@ -41,7 +42,7 @@ describe('LoginPage', () => {
     )
     renderLoginPage()
 
-    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com')
+    await userEvent.type(screen.getByLabelText('Email or username'), 'a@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'correct-password')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
@@ -52,17 +53,45 @@ describe('LoginPage', () => {
     server.use(
       http.post('/api/v1/auth/login', () =>
         HttpResponse.json(
-          { error: { code: 'invalid_credentials', message: 'Incorrect email or password.' } },
+          {
+            error: {
+              code: 'invalid_credentials',
+              message: 'Incorrect email, username or password.',
+            },
+          },
           { status: 401 },
         ),
       ),
     )
     renderLoginPage()
 
-    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com')
+    await userEvent.type(screen.getByLabelText('Email or username'), 'a@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'wrong-password')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Incorrect email, username or password.',
+    )
+  })
+
+  it('accepts a username and sends it as the identifier', async () => {
+    let body: unknown
+    server.use(
+      http.post('/api/v1/auth/login', async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ data: { access_token: 'token-abc', user: { id: 'u1' } } })
+      }),
+    )
+    renderLoginPage()
+
+    const field = screen.getByLabelText('Email or username')
+    expect(field).toHaveAttribute('type', 'text')
+    expect(field).toHaveAttribute('autocapitalize', 'none')
+    await userEvent.type(field, 'ada')
+    await userEvent.type(screen.getByLabelText('Password'), 'correct-password')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    expect(await screen.findByText('Landed on home')).toBeInTheDocument()
+    expect(body).toEqual({ identifier: 'ada', password: 'correct-password' })
   })
 })

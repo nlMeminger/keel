@@ -9,6 +9,7 @@ type Schemas = components['schemas']
 export const LONG_NAME = 'Joint Household Emergency Savings and Everyday Spending Account'
 const LONG_WORD = 'PAYMENTREFERENCE0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 const LONG_EMAIL = 'a.very.long.example.address.for.layout.checks@subdomain.example.com'
+const LONG_USERNAME = 'the.longest_username-allowed.x'
 const AMOUNT = '-1234567.89'
 const TIME = '2026-01-31T23:33:28.416760Z'
 const DATE = '2026-01-31'
@@ -18,6 +19,7 @@ const stamps = { created_at: TIME, updated_at: TIME }
 const user: User = {
   id: ID,
   email: LONG_EMAIL,
+  username: LONG_USERNAME,
   name: LONG_NAME,
   timezone: 'UTC',
   role: 'admin',
@@ -183,6 +185,7 @@ const sessions: SessionSummary[] = names.map((user_agent, index) => ({
 const adminUser: Schemas['AdminUserPublic'] = {
   id: ID,
   email: LONG_EMAIL,
+  username: LONG_USERNAME,
   name: LONG_NAME,
   role: 'admin',
   status: 'active',

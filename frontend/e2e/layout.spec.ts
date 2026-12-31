@@ -40,7 +40,7 @@ const pages: PageCase[] = [
     heading: 'Log in',
     states: {
       'failed login': async (page) => {
-        await page.getByLabel('Email').fill('someone@example.com')
+        await page.getByLabel('Email or username').fill('someone@example.com')
         await page.getByLabel('Password', { exact: true }).fill('not-a-password')
         await page.getByRole('button', { name: 'Log in' }).click()
         await expect(page.getByRole('alert')).toBeVisible()
