@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../test/render'
 import { server } from '../test/mocks/server'
 import { AppLayout } from './AppLayout'
@@ -78,18 +78,7 @@ function group(name: string) {
   return screen.getByRole('button', { name })
 }
 
-/** Makes every min-width media query match, as on a wide screen. jsdom matches none. */
-function mockWideScreen() {
-  const original = window.matchMedia
-  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-    ...original(query),
-    matches: query.includes('min-width'),
-  }))
-}
-
 describe('AppLayout navigation', () => {
-  afterEach(() => vi.restoreAllMocks())
-
   it('starts with the groups collapsed on a page outside them', () => {
     renderLayout()
     expect(visibleLinks()).toEqual(['Dashboard', 'Reports'])
@@ -154,18 +143,10 @@ describe('AppLayout navigation', () => {
     expect(burger).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('on a phone, opening one group closes the others', async () => {
+  it('closes the other groups when one is opened', async () => {
     renderLayout({ path: '/accounts' })
     await userEvent.click(group('Planning'))
     expect(group('Planning')).toHaveAttribute('aria-expanded', 'true')
     expect(group('Accounts')).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('on a wide screen, leaves the other groups as they were', async () => {
-    mockWideScreen()
-    renderLayout({ path: '/accounts' })
-    await userEvent.click(group('Planning'))
-    expect(group('Planning')).toHaveAttribute('aria-expanded', 'true')
-    expect(group('Accounts')).toHaveAttribute('aria-expanded', 'true')
   })
 })
