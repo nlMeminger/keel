@@ -96,5 +96,11 @@ jobs:
       - name: Vitest
         run: npm test
 
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Phone layout check
+        run: npm run test:layout
+
       - name: Build
         run: npm run build

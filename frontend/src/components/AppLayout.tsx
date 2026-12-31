@@ -110,7 +110,8 @@ export function AppLayout() {
           </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="md">
+      {/* The list is taller than a phone screen, so it scrolls. */}
+      <AppShell.Navbar p="md" style={{ overflowY: 'auto' }}>
         <Stack gap={4}>
           {navItems.map((item) => (
             <NavLink

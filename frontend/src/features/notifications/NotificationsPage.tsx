@@ -22,7 +22,7 @@ function NotificationRow({ notification }: { notification: Notification }) {
       radius="lg"
       style={{ listStyle: 'none', opacity: isRead ? 0.6 : 1 }}
     >
-      <Group justify="space-between" wrap="nowrap">
+      <Group justify="space-between">
         <Group gap="sm" wrap="nowrap">
           <ThemeIcon variant="light" color={isRead ? 'gray' : POSITIVE_COLOR} size="md" radius="md">
             <IconBell size={16} />
@@ -34,7 +34,7 @@ function NotificationRow({ notification }: { notification: Notification }) {
             </Text>
           </Stack>
         </Group>
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="xs">
           <Button
             size="sm"
             variant="subtle"

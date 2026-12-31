@@ -66,7 +66,8 @@ Every domain folder under `app/` follows the same shape: `router.py`, `models.py
 ### `frontend/`
 ```
 frontend/
-├── index.html  vite.config.ts  package.json  tsconfig.json  eslint.config.js  .env.example
+├── index.html  vite.config.ts  playwright.config.ts  package.json  tsconfig.json  eslint.config.js  .env.example
+├── e2e/                          # Playwright phone-layout check, API mocked in mock-api.ts
 ├── src/
 │   ├── main.tsx                  # QueryClientProvider, router
 │   ├── App.tsx
@@ -97,6 +98,7 @@ Python dependency management: `uv`. Frontend package manager: `npm`. Both boring
 - Every feature ships with its tests in the same change, not as a follow-up.
 - Backend: `pytest`. Route-level tests via FastAPI's `TestClient`/`httpx`; plain unit tests for business logic (categorization rules, balance math, recurring-bill detection, job status transitions, etc.).
 - Frontend: Vitest + React Testing Library for components; mock the API at the network boundary (MSW), not by stubbing individual fetch calls.
+- Frontend layout: `npm run test:layout` opens every route at 320px and 390px in a real browser and fails on overflow. A new route, dialog or edit mode gets an entry in `e2e/layout.spec.ts`; wide tables go in `Table.ScrollContainer`.
 - Every write route gets an authorization test: a second user's token must get 403/404, never a silent success. This is the single highest-value test category in the app — see [SPEC.md §6](SPEC.md#6-security-baseline-non-negotiable-from-day-one).
 - The auth flow (login → refresh → rotation → theft-detection revocation) has its own integration suite, not just route-level smoke tests.
 - Nothing is "done" until `pytest` (backend) and the frontend test runner both pass, with no tests skipped or stubbed out to fake coverage.

@@ -136,7 +136,7 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
 
   return (
     <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
-      <Group justify="space-between" wrap="nowrap">
+      <Group justify="space-between">
         <Stack gap={2}>
           <Text fw={500}>→ {categoryName}</Text>
           <Text size="sm" c="dimmed">
@@ -144,7 +144,7 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
             {rule.priority})
           </Text>
         </Stack>
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="xs">
           <Checkbox
             label="Active"
             checked={rule.active}

@@ -1,0 +1,181 @@
+import { readFileSync } from 'node:fs'
+import { expect, type Page, test } from '@playwright/test'
+import { LONG_NAME, mockApi } from './mock-api'
+import { expectNoOverflow } from './overflow'
+
+interface PageCase {
+  /** Route pattern exactly as App.tsx declares it. */
+  route: string
+  /** URL to open, when the pattern has a parameter. */
+  url?: string
+  /** The page's h1, so a redirect or an error page can't pass for the real one. */
+  heading: string | RegExp
+  /** Ways the page can change once open: edit mode, dialogs, error messages. Each is run on a
+   * freshly loaded page and measured. */
+  states?: Record<string, (page: Page) => Promise<void>>
+}
+
+/** Clicks every button with this name, such as Edit on each row. Clicking can replace the
+ * button, so it always takes the first one left. */
+async function clickAll(page: Page, name: string) {
+  const buttons = page.getByRole('button', { name, exact: true })
+  for (let left = await buttons.count(); left > 0; left--) {
+    await buttons.first().click()
+    await expect(buttons).toHaveCount(left - 1)
+  }
+}
+
+/** Opens a dialog from the button with this name. */
+async function openDialog(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+
+const dialog = (name: string) => ({ [`${name} dialog`]: (page: Page) => openDialog(page, name) })
+const editMode = { 'edit mode': (page: Page) => clickAll(page, 'Edit') }
+
+const pages: PageCase[] = [
+  {
+    route: '/login',
+    heading: 'Log in',
+    states: {
+      'failed login': async (page) => {
+        await page.getByLabel('Email').fill('someone@example.com')
+        await page.getByLabel('Password', { exact: true }).fill('not-a-password')
+        await page.getByRole('button', { name: 'Log in' }).click()
+        await expect(page.getByRole('alert')).toBeVisible()
+      },
+    },
+  },
+  { route: '/register', heading: 'Register' },
+  {
+    route: '/',
+    heading: 'Dashboard',
+    states: {
+      'customize mode': (page) => page.getByRole('button', { name: 'Customize' }).click(),
+      'navigation menu': async (page) => {
+        await page.locator('.mantine-Burger-root').click()
+        const lastLink = page.getByRole('link', { name: 'Audit log' })
+        await lastLink.scrollIntoViewIfNeeded()
+        await expect(lastLink).toBeInViewport({ ratio: 0.9 })
+      },
+      'account menu': async (page) => {
+        await page.getByRole('button', { name: 'Account menu' }).click()
+        await expect(page.getByRole('menu')).toBeVisible()
+      },
+    },
+  },
+  { route: '/reports', heading: 'Reports' },
+  {
+    route: '/banks',
+    heading: 'Banks',
+    states: { ...editMode, ...dialog('Add bank manually') },
+  },
+  { route: '/banks/:bankId', url: '/banks/bank', heading: /./, states: editMode },
+  {
+    route: '/accounts',
+    heading: 'Accounts',
+    states: {
+      ...editMode,
+      ...dialog('Add account'),
+      // The type with the most fields, plus the extra field for a new bank.
+      'Add account dialog, every field': async (page) => {
+        await openDialog(page, 'Add account')
+        await page.getByLabel('Type').selectOption('mortgage')
+        await page.getByLabel('Bank', { exact: true }).selectOption('__new__')
+      },
+    },
+  },
+  { route: '/accounts/:accountId', url: '/accounts/investment', heading: LONG_NAME },
+  { route: '/assets', heading: 'Assets', states: { ...editMode, ...dialog('Add asset') } },
+  { route: '/budgets', heading: 'Budgets', states: dialog('Add budget') },
+  {
+    route: '/categories',
+    heading: 'Categories',
+    states: {
+      ...editMode,
+      ...dialog('Add category'),
+      'category still in use': async (page) => {
+        await page.getByRole('button', { name: 'Delete' }).first().click()
+        await expect(page.getByRole('alert')).toBeVisible()
+      },
+    },
+  },
+  { route: '/category-rules', heading: 'Category rules', states: dialog('Add rule') },
+  { route: '/goals', heading: 'Savings goals', states: dialog('Add goal') },
+  { route: '/merchants', heading: 'Merchants', states: { ...editMode, ...dialog('Add merchant') } },
+  { route: '/notifications', heading: 'Notifications' },
+  {
+    route: '/recurring-transactions',
+    heading: 'Recurring transactions',
+    states: dialog('Add recurring transaction'),
+  },
+  {
+    route: '/transactions',
+    heading: 'Transactions',
+    states: {
+      ...dialog('Add transaction'),
+      'editing notes': (page) =>
+        page
+          .getByRole('button', { name: /^Notes:/ })
+          .first()
+          .click(),
+    },
+  },
+  { route: '/settings/sessions', heading: 'Active sessions' },
+  { route: '/settings/password', heading: 'Change password' },
+  { route: '/admin/users', heading: 'Users' },
+  {
+    route: '/admin/users/:userId',
+    url: '/admin/users/user',
+    heading: /@/,
+    states: {
+      'temporary password': async (page) => {
+        await page.getByRole('button', { name: 'Reset password' }).click()
+        await expect(page.getByRole('status')).toBeVisible()
+      },
+    },
+  },
+  { route: '/admin/audit-log', heading: 'Audit log' },
+]
+
+/** Opens a page and waits until its data is on screen. */
+async function openPage(page: Page, { route, url, heading }: PageCase) {
+  const unhandled = await mockApi(page)
+  await page.goto(url ?? route)
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText(/^Loading/)).toHaveCount(0)
+  expect(unhandled).toEqual([])
+}
+
+/** iOS Safari zooms in, and stays zoomed, when a field with text under 16px gets focus. */
+async function expectNoZoomingFields(page: Page) {
+  const sizes = await page
+    .locator('input:not([type=checkbox]), select, textarea')
+    .evaluateAll((fields) => fields.map((field) => parseFloat(getComputedStyle(field).fontSize)))
+  expect(sizes.filter((size) => size < 16)).toEqual([])
+}
+
+test('every route in App.tsx is covered here', () => {
+  const app = readFileSync('src/App.tsx', 'utf8')
+  const routes = [...app.matchAll(/path="([^"]+)"/g)].map((match) => match[1])
+  expect(pages.map((page) => page.route).sort()).toEqual(routes.sort())
+})
+
+for (const pageCase of pages) {
+  test.describe(pageCase.route, () => {
+    const states: NonNullable<PageCase['states']> = {
+      'as loaded': async () => {},
+      ...pageCase.states,
+    }
+    for (const [name, enter] of Object.entries(states)) {
+      test(name, async ({ page }) => {
+        await openPage(page, pageCase)
+        await enter(page)
+        await expectNoOverflow(page)
+        await expectNoZoomingFields(page)
+      })
+    }
+  })
+}

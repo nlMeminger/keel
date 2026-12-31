@@ -185,26 +185,28 @@ function RecentTransactionsTileContent({ summary }: { summary: DashboardSummary 
       {summary.recent_transactions.length === 0 ? (
         <Text c="dimmed">No transactions yet.</Text>
       ) : (
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Date</Table.Th>
-              <Table.Th>Description</Table.Th>
-              <Table.Th>Amount</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {summary.recent_transactions.map((txn) => (
-              <Table.Tr key={txn.id}>
-                <Table.Td>{txn.date}</Table.Td>
-                <Table.Td>{txn.description}</Table.Td>
-                <Table.Td c={Number(txn.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR}>
-                  {txn.amount}
-                </Table.Td>
+        <Table.ScrollContainer minWidth={400}>
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Date</Table.Th>
+                <Table.Th>Description</Table.Th>
+                <Table.Th>Amount</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {summary.recent_transactions.map((txn) => (
+                <Table.Tr key={txn.id}>
+                  <Table.Td>{txn.date}</Table.Td>
+                  <Table.Td>{txn.description}</Table.Td>
+                  <Table.Td c={Number(txn.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR}>
+                    {txn.amount}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       )}
     </Paper>
   )
