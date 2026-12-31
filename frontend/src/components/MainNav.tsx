@@ -142,6 +142,8 @@ export function MainNav({ isAdmin, onNavigate }: MainNavProps) {
             aria-expanded={opened}
             label={label}
             leftSection={icon}
+            // Lines the pages up with the group's label rather than its icon.
+            childrenOffset={28}
             // While open, the current page inside is highlighted instead.
             active={!opened && label === currentGroup}
             opened={opened}
