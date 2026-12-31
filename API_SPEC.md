@@ -187,7 +187,7 @@ Needed because the app must run fully without any Plaid connection — manual ac
 | GET | `/reports/cash-flow` | Inflow/outflow over time, by period (`granularity` as above, default `day`). Excludes any transaction with `is_transfer=true`. Optional `date_from`/`date_to`; both default to the current calendar month |
 | GET | `/reports/spending-by-category` | Category breakdown over any date range. Excludes any transaction with `is_transfer=true`. Optional `date_from`/`date_to`; both default to the current calendar month |
 | GET | `/reports/credit-health` | Credit utilization (computed from credit accounts) **and** credit-score history (from `/metrics?type=credit_score`) together, since they're normally read as one picture. Same `granularity`/`date_from`/`date_to` defaults as net-worth-history. `overall_utilization` is `null` (not `0`) when the user has no credit_card accounts yet, so the frontend can tell "no data" apart from "no usage" |
-| GET | `/reports/investments` | Per-holding performance (quantity, cost basis, current value, gain/loss), aggregated across Plaid-sourced and manually-entered holdings alike — see `Holding` in §4 |
+| GET | `/reports/investments` | Per-holding performance (quantity, cost basis, current value, gain/loss — cost basis is `null` when unknown, and gain/loss is `null` whenever cost basis or current value is), aggregated across Plaid-sourced and manually-entered holdings alike — see `Holding` in §4 |
 
 ## 16. Sync & Background Jobs
 | Method | Path | Description |

@@ -2,6 +2,9 @@ import uuid
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session as OrmSession
+
+from app.holdings.models import Holding
 
 
 def _auth_headers(token: str) -> dict[str, str]:
@@ -111,3 +114,37 @@ def test_investments_only_includes_the_callers_own_holdings(
 
 def test_investments_requires_auth(client: TestClient) -> None:
     assert client.get("/api/v1/reports/investments").status_code == 401
+
+
+def test_gain_is_unknown_without_a_cost_but_a_manual_cost_of_zero_counts(
+    db: OrmSession,
+    client: TestClient,
+    register_and_login: Callable[[str], tuple[str, uuid.UUID]],
+) -> None:
+    token, _user_id = register_and_login("investments-unknown-cost@example.com")
+    headers = _auth_headers(token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Brokerage", "account_type": "investment", "balance": "0"},
+        headers=headers,
+    ).json()["data"]["id"]
+    for symbol, source, cost in (("CASH", "plaid", None), ("GIFT", "manual", 0)):
+        db.add(
+            Holding(
+                account_id=uuid.UUID(account_id),
+                symbol=symbol,
+                name=symbol,
+                quantity=1,
+                cost_basis=cost,
+                current_value=500,
+                source=source,
+            )
+        )
+    db.commit()
+
+    rows = client.get("/api/v1/reports/investments", headers=headers).json()["data"]
+    by_symbol = {row["symbol"]: (row["cost_basis"], row["gain_loss"]) for row in rows}
+    assert by_symbol == {"CASH": (None, None), "GIFT": ("0.00", "500.00")}
+
+    listed = client.get(f"/api/v1/accounts/{account_id}/holdings", headers=headers).json()["data"]
+    assert {row["symbol"]: row["cost_basis"] for row in listed} == {"CASH": None, "GIFT": "0.00"}
