@@ -230,9 +230,10 @@ class LegacyImporter:
         self.target.flush()
 
     def _import_accounts(self) -> None:
-        rows = self.source.execute(
-            text(
-                """
+        rows = (
+            self.source.execute(
+                text(
+                    """
                 SELECT a.*, cc.monthly_fee,
                        cr.interest_rate AS cc_interest_rate, cr."limit" AS cc_limit,
                        cr.annual_fee, cr.is_overdue,
@@ -254,8 +255,11 @@ class LegacyImporter:
                 LEFT JOIN "Savings_Account" sa ON sa.account_id = a.id
                 LEFT JOIN "Investment_Account" ia ON ia.account_id = a.id
                 """
+                )
             )
-        ).mappings().all()
+            .mappings()
+            .all()
+        )
 
         count = 0
         for row in rows:
