@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/mocks/server'
 import type { Bank } from './api'
@@ -28,6 +28,7 @@ function renderBanksPage() {
       <Routes>
         <Route path="/banks" element={<BanksPage />} />
         <Route path="/banks/:bankId" element={<BankDetailPage />} />
+        <Route path="/accounts/:accountId" element={<Link to="/banks">Back to banks</Link>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -91,15 +92,118 @@ function setupBaseHandlers(banks: Bank[], accounts: object[] = []) {
   )
 }
 
+/** The button that opens and closes a bank's card, found by the bank's name. */
+function bankToggle(name: string) {
+  return screen.findByRole('button', { name: new RegExp(name) })
+}
+
 describe('BanksPage', () => {
-  it('lists every bank with health, account count, and nested accounts', async () => {
+  // The page remembers open banks here, so one test's would leak into the next.
+  beforeEach(() => sessionStorage.clear())
+
+  it('lists every bank closed, with its health and account count but no accounts', async () => {
     setupBaseHandlers([chase], [bankAccount])
     renderBanksPage()
 
     expect(await screen.findByText('Chase')).toBeInTheDocument()
     expect(screen.getByText('Healthy')).toBeInTheDocument()
     expect(screen.getByText(/2 accounts/)).toBeInTheDocument()
+    expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Chase Checking')).not.toBeInTheDocument()
+  })
+
+  it('opens and closes each bank on its own', async () => {
+    const savings = { ...bankAccount, id: 'a2', name: 'Rainy Day', bank_id: 'b2' }
+    setupBaseHandlers([chase, creditUnion], [bankAccount, savings])
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Chase'))
+    await userEvent.click(await bankToggle('Local Credit Union'))
+    expect(await screen.findByText('Chase Checking')).toBeInTheDocument()
+    expect(await screen.findByText('Rainy Day')).toBeInTheDocument()
+
+    await userEvent.click(await bankToggle('Chase'))
+    // jsdom never finishes the closing animation, so e2e/desktop.spec.ts checks the rows go away.
+    expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'false')
+    expect(await bankToggle('Local Credit Union')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('opens and closes from the keyboard', async () => {
+    setupBaseHandlers([chase], [bankAccount])
+    renderBanksPage()
+
+    const toggle = await bankToggle('Chase')
+    toggle.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('links the whole account row to its page, and is still open on return', async () => {
+    setupBaseHandlers([chase], [bankAccount])
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Chase'))
+    const row = await screen.findByRole('link', { name: /Chase Checking/ })
+    expect(row).toHaveAttribute('href', '/accounts/a1')
+    await userEvent.click(within(row).getByText('100.00'))
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Back to banks' }))
+    expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Chase Checking')).toBeInTheDocument()
+  })
+
+  // Holdings requests have no handler here, and the test server fails on any unhandled request.
+  it('shows an investment account without its holdings or any edit actions', async () => {
+    const requests: string[] = []
+    server.events.on('request:start', ({ request }) => requests.push(request.url))
+    setupBaseHandlers([chase], [{ ...bankAccount, account_type: 'investment' }])
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Chase'))
+    expect(await screen.findByText('Chase Checking')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
+    expect(requests.filter((url) => url.includes('holdings'))).toEqual([])
+    server.events.removeAllListeners()
+  })
+
+  it('shows accounts past the first page of results', async () => {
+    const second = { ...bankAccount, id: 'a2', name: 'Second Page Savings' }
+    setupBaseHandlers([chase])
+    server.use(
+      http.get('/api/v1/accounts', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({
+          data: page === 2 ? [second] : [bankAccount],
+          pagination: { page, page_size: 1, total_count: 2, total_pages: 2 },
+        })
+      }),
+    )
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Chase'))
+    expect(await screen.findByText('Chase Checking')).toBeInTheDocument()
+    expect(screen.getByText('Second Page Savings')).toBeInTheDocument()
+  })
+
+  it('says so when a bank has no accounts', async () => {
+    setupBaseHandlers([creditUnion])
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Local Credit Union'))
+    expect(await screen.findByText('No accounts at this bank yet.')).toBeInTheDocument()
+  })
+
+  it('does not claim a bank is empty when its accounts failed to load', async () => {
+    setupBaseHandlers([chase])
+    server.use(http.get('/api/v1/accounts', () => new HttpResponse(null, { status: 500 })))
+    renderBanksPage()
+
+    await userEvent.click(await bankToggle('Chase'))
+    expect(await screen.findByText('Failed to load accounts.')).toBeInTheDocument()
+    expect(screen.queryByText('No accounts at this bank yet.')).not.toBeInTheDocument()
   })
 
   it('shows a distinct state for a bank needing reauth', async () => {
@@ -119,13 +223,15 @@ describe('BanksPage', () => {
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument()
   })
 
-  it('shows accounts with no bank_id in a trailing "No bank" section', async () => {
+  it('groups accounts with no bank_id under a trailing "No bank" card', async () => {
     const unassigned = { ...bankAccount, id: 'a2', name: 'Cash Wallet', bank_id: null }
     setupBaseHandlers([chase], [bankAccount, unassigned])
     renderBanksPage()
 
-    expect(await screen.findByText('No bank')).toBeInTheDocument()
-    expect(screen.getByText('Cash Wallet')).toBeInTheDocument()
+    const toggle = await bankToggle('No bank')
+    expect(screen.queryByText('Cash Wallet')).not.toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(await screen.findByText('Cash Wallet')).toBeInTheDocument()
   })
 
   it('shows an empty state with no banks yet', async () => {
@@ -147,12 +253,13 @@ describe('BanksPage', () => {
     expect(await screen.findByText('Failed to load banks.')).toBeInTheDocument()
   })
 
-  it('navigates to the bank detail page when a bank is clicked', async () => {
+  it('reaches the bank detail page from the link inside an open bank', async () => {
     setupBaseHandlers([chase], [])
     server.use(http.get('/api/v1/banks/b1', () => HttpResponse.json({ data: chase })))
     renderBanksPage()
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Chase' }))
+    await userEvent.click(await bankToggle('Chase'))
+    await userEvent.click(await screen.findByRole('link', { name: 'Bank details' }))
 
     expect(await screen.findByRole('heading', { name: 'Chase' })).toBeInTheDocument()
     expect(await screen.findByText('No accounts pulled for this bank yet.')).toBeInTheDocument()
@@ -176,7 +283,7 @@ describe('BanksPage', () => {
     await waitFor(() => expect(screen.queryByText('Chase')).not.toBeInTheDocument())
   })
 
-  it('syncing a bank polls the job to completion and refreshes the last-synced time', async () => {
+  it('syncing a bank polls the job to completion and refreshes the last-synced time and balances', async () => {
     let jobCallCount = 0
     let synced = false
     server.use(
@@ -185,7 +292,11 @@ describe('BanksPage', () => {
           banksResponse([{ ...chase, last_synced_at: synced ? '2026-02-01T00:00:00Z' : null }]),
         ),
       ),
-      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
+      http.get('/api/v1/accounts', () =>
+        HttpResponse.json(
+          accountsResponse([{ ...bankAccount, balance: synced ? '250.00' : '100.00' }]),
+        ),
+      ),
       http.post('/api/v1/banks/b1/sync', () =>
         HttpResponse.json({ data: { id: 'job-1' } }, { status: 202 }),
       ),
@@ -226,6 +337,10 @@ describe('BanksPage', () => {
     await waitFor(() => expect(screen.getByText(/last synced/)).toBeInTheDocument(), {
       timeout: 4_000,
     })
+    const toggle = await bankToggle('Chase')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(await screen.findByText('250.00')).toBeInTheDocument()
   }, 8_000)
 
   it('a failed sync surfaces an error instead of a spinner that never resolves', async () => {
@@ -253,13 +368,16 @@ describe('BanksPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }))
 
     expect(await screen.findByText('Plaid item revoked.')).toBeInTheDocument()
+    expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'false')
   }, 8_000)
 
   it('linking a bank fetches a Link token, opens Plaid Link, and shows the new bank on success', async () => {
     let linked = false
     server.use(
       http.get('/api/v1/banks', () => HttpResponse.json(banksResponse(linked ? [chase] : []))),
-      http.get('/api/v1/accounts', () => HttpResponse.json(accountsResponse([]))),
+      http.get('/api/v1/accounts', () =>
+        HttpResponse.json(accountsResponse(linked ? [bankAccount] : [])),
+      ),
       http.post('/api/v1/plaid/link-token', () =>
         HttpResponse.json({
           data: { link_token: 'link-sandbox-abc', expiration: '2026-01-01T00:00:00Z' },
@@ -280,7 +398,8 @@ describe('BanksPage', () => {
     await waitFor(() => expect(openLinkMock).toHaveBeenCalled())
     capturedOnSuccess?.('public-sandbox-xyz')
 
-    expect(await screen.findByText('Chase')).toBeInTheDocument()
+    await userEvent.click(await bankToggle('Chase'))
+    expect(await screen.findByText('Chase Checking')).toBeInTheDocument()
   })
 
   it('shows an error if starting the Link flow fails', async () => {

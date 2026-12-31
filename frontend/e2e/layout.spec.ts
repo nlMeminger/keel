@@ -54,12 +54,24 @@ const pages: PageCase[] = [
     heading: 'Dashboard',
     states: {
       'customize mode': (page) => page.getByRole('button', { name: 'Customize' }).click(),
-      'navigation menu': async (page) => {
-        await page.locator('.mantine-Burger-root').click()
-        const lastLink = page.getByRole('link', { name: 'Audit log' })
-        await lastLink.scrollIntoViewIfNeeded()
-        await expect(lastLink).toBeInViewport({ ratio: 0.9 })
-      },
+      // Every group in turn: the last page in it has to be reachable by scrolling.
+      ...Object.fromEntries(
+        [
+          ['Accounts', 'Assets'],
+          ['Transactions', 'Merchants'],
+          ['Planning', 'Goals'],
+          ['Admin', 'Audit log'],
+        ].map(([group, lastPage]) => [
+          `navigation menu, ${group} open`,
+          async (page: Page) => {
+            await page.getByRole('button', { name: 'Navigation menu' }).click()
+            await page.getByRole('button', { name: group, exact: true }).click()
+            const lastLink = page.getByRole('link', { name: lastPage, exact: true })
+            await lastLink.scrollIntoViewIfNeeded()
+            await expect(lastLink).toBeInViewport({ ratio: 0.9 })
+          },
+        ]),
+      ),
       'account menu': async (page) => {
         await page.getByRole('button', { name: 'Account menu' }).click()
         await expect(page.getByRole('menu')).toBeVisible()
@@ -70,7 +82,18 @@ const pages: PageCase[] = [
   {
     route: '/banks',
     heading: 'Banks',
-    states: { ...editMode, ...dialog('Add bank manually') },
+    states: {
+      'every bank open': async (page) => {
+        const closed = page.locator('main button[aria-expanded=false]')
+        for (let left = await closed.count(); left > 0; left--) {
+          await closed.first().click()
+          await expect(closed).toHaveCount(left - 1)
+        }
+        await expect(page.getByRole('link', { name: LONG_NAME }).last()).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Bank details' })).toHaveCount(2)
+      },
+      ...dialog('Add bank manually'),
+    },
   },
   { route: '/banks/:bankId', url: '/banks/bank', heading: /./, states: editMode },
   {
