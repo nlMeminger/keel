@@ -49,7 +49,12 @@ def create_user(
     admin: User = Depends(require_admin),
 ) -> dict[str, AdminUserCreateResponseData]:
     user, initial_password = service.create_user(
-        db, email=body.email, name=body.name, role=body.role, password=body.password
+        db,
+        email=body.email,
+        name=body.name,
+        role=body.role,
+        password=body.password,
+        username=body.username,
     )
     record_audit_log(
         db, admin, "user.create", "user", user.id, {"email": body.email, "role": body.role}
@@ -86,6 +91,7 @@ def update_user(
         timezone=body.timezone,
         role=body.role,
         status=body.status,
+        username=body.username,
     )
     record_audit_log(db, admin, "user.update", "user", user_id, body.model_dump(exclude_none=True))
     return {"data": service.to_public(db, updated)}

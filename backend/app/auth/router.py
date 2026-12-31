@@ -58,7 +58,9 @@ def register(
     body: RegisterRequest, request: Request, db: DbSession = Depends(get_db)
 ) -> dict[str, UserPublic]:
     enforce_rate_limit(f"ratelimit:register:{_client_ip(request)}", *REGISTER_LIMIT)
-    user = service.register_user(db, email=body.email, password=body.password, name=body.name)
+    user = service.register_user(
+        db, email=body.email, password=body.password, name=body.name, username=body.username
+    )
     return {"data": UserPublic.model_validate(user)}
 
 
@@ -66,8 +68,12 @@ def register(
 def login(
     body: LoginRequest, request: Request, response: Response, db: DbSession = Depends(get_db)
 ) -> dict[str, LoginResponseData]:
-    enforce_rate_limit(f"ratelimit:login:{_client_ip(request)}:{body.email}", *LOGIN_LIMIT)
-    user = service.authenticate_user(db, email=body.email, password=body.password)
+    # Look the user up before counting the attempt, so attempts by email and by username share
+    # one allowance. An unknown identifier is counted under its own text.
+    matched = service.find_user_by_identifier(db, body.identifier)
+    limit_key = matched.id if matched is not None else body.identifier.lower()
+    enforce_rate_limit(f"ratelimit:login:{_client_ip(request)}:{limit_key}", *LOGIN_LIMIT)
+    user = service.authenticate_user(matched, password=body.password)
     session, raw_token = service.create_session(
         db, user, user_agent=request.headers.get("user-agent"), ip_address=_client_ip(request)
     )
@@ -176,6 +182,11 @@ def update_me(
         else None
     )
     updated = service.update_profile(
-        db, user, name=body.name, timezone=body.timezone, dashboard_layout=dashboard_layout
+        db,
+        user,
+        name=body.name,
+        timezone=body.timezone,
+        dashboard_layout=dashboard_layout,
+        username=body.username,
     )
     return {"data": UserPublic.model_validate(updated)}

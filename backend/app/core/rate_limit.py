@@ -6,7 +6,7 @@ from app.config import settings
 from app.core.errors import AppError
 
 # SPEC.md §6 starting numbers — tune based on real usage, not load-tested.
-LOGIN_LIMIT = (5, 900)  # 5 attempts / 15 min, per IP+username
+LOGIN_LIMIT = (5, 900)  # 5 attempts / 15 min, per IP+user, however they identify
 REGISTER_LIMIT = (10, 3600)  # 10 / hour, per IP
 REFRESH_LIMIT = (30, 3600)  # 30 / hour, per user
 # API_SPEC.md §18 starting point — independent of the Plaid monthly-call cap, which

@@ -16,7 +16,8 @@ def test_full_auth_flow_register_login_me_refresh_rotation_logout(client: TestCl
 
     # Login creates a session and sets the refresh cookie.
     login_resp = client.post(
-        "/api/v1/auth/login", json={"email": "walker@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "walker@example.com", "password": "correct-password"},
     )
     assert login_resp.status_code == 200
     access_token = login_resp.json()["data"]["access_token"]
@@ -58,7 +59,8 @@ def test_replayed_revoked_token_revokes_whole_family(client: TestClient, db: DbS
         json={"email": "family@example.com", "password": "correct-password", "name": "Fam"},
     )
     client.post(
-        "/api/v1/auth/login", json={"email": "family@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "family@example.com", "password": "correct-password"},
     )
     original_cookie = client.cookies["refresh_token"]
 
@@ -89,7 +91,7 @@ def test_login_wrong_password_rejected(client: TestClient) -> None:
         json={"email": "wrongpw@example.com", "password": "correct-password", "name": "WP"},
     )
     resp = client.post(
-        "/api/v1/auth/login", json={"email": "wrongpw@example.com", "password": "nope-nope"}
+        "/api/v1/auth/login", json={"identifier": "wrongpw@example.com", "password": "nope-nope"}
     )
     assert resp.status_code == 401
 
@@ -105,7 +107,8 @@ def test_a_second_users_token_cannot_see_the_first_users_me(client: TestClient) 
         json={"email": "user-a@example.com", "password": "correct-password", "name": "A"},
     )
     login_a = client.post(
-        "/api/v1/auth/login", json={"email": "user-a@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "user-a@example.com", "password": "correct-password"},
     )
     token_a = login_a.json()["data"]["access_token"]
 
@@ -114,7 +117,8 @@ def test_a_second_users_token_cannot_see_the_first_users_me(client: TestClient) 
         json={"email": "user-b@example.com", "password": "correct-password", "name": "B"},
     )
     login_b = client.post(
-        "/api/v1/auth/login", json={"email": "user-b@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "user-b@example.com", "password": "correct-password"},
     )
     token_b = login_b.json()["data"]["access_token"]
 
@@ -132,7 +136,8 @@ def test_sessions_list_revoke_and_revoke_others(client: TestClient) -> None:
         json={"email": "sessions@example.com", "password": "correct-password", "name": "S"},
     )
     login_resp = client.post(
-        "/api/v1/auth/login", json={"email": "sessions@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "sessions@example.com", "password": "correct-password"},
     )
     token = login_resp.json()["data"]["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -160,7 +165,8 @@ def test_cannot_revoke_another_users_session(client: TestClient) -> None:
         json={"email": "owner@example.com", "password": "correct-password", "name": "Owner"},
     )
     owner_login = client.post(
-        "/api/v1/auth/login", json={"email": "owner@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "owner@example.com", "password": "correct-password"},
     )
     owner_token = owner_login.json()["data"]["access_token"]
     owner_sessions = client.get(
@@ -175,7 +181,7 @@ def test_cannot_revoke_another_users_session(client: TestClient) -> None:
     )
     intruder_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "intruder@example.com", "password": "correct-password"},
+        json={"identifier": "intruder@example.com", "password": "correct-password"},
     )
     intruder_token = intruder_login.json()["data"]["access_token"]
 
@@ -192,7 +198,8 @@ def test_patch_me_updates_name_and_timezone(client: TestClient) -> None:
         json={"email": "patch@example.com", "password": "correct-password", "name": "Original"},
     )
     login_resp = client.post(
-        "/api/v1/auth/login", json={"email": "patch@example.com", "password": "correct-password"}
+        "/api/v1/auth/login",
+        json={"identifier": "patch@example.com", "password": "correct-password"},
     )
     token = login_resp.json()["data"]["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -211,7 +218,7 @@ def _register_and_login(client: TestClient, email: str) -> dict[str, str]:
         json={"email": email, "password": "correct-password", "name": "Tester"},
     )
     login_resp = client.post(
-        "/api/v1/auth/login", json={"email": email, "password": "correct-password"}
+        "/api/v1/auth/login", json={"identifier": email, "password": "correct-password"}
     )
     token = login_resp.json()["data"]["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -274,7 +281,7 @@ def test_change_password_succeeds_and_old_password_stops_working(client: TestCli
     )
     login_resp = client.post(
         "/api/v1/auth/login",
-        json={"email": "changepw@example.com", "password": "original-password"},
+        json={"identifier": "changepw@example.com", "password": "original-password"},
     )
     headers = {"Authorization": f"Bearer {login_resp.json()['data']['access_token']}"}
 
@@ -287,13 +294,13 @@ def test_change_password_succeeds_and_old_password_stops_working(client: TestCli
 
     old_password_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "changepw@example.com", "password": "original-password"},
+        json={"identifier": "changepw@example.com", "password": "original-password"},
     )
     assert old_password_login.status_code == 401
 
     new_password_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "changepw@example.com", "password": "brand-new-password"},
+        json={"identifier": "changepw@example.com", "password": "brand-new-password"},
     )
     assert new_password_login.status_code == 200
     assert new_password_login.json()["data"]["user"]["must_change_password"] is False
@@ -338,14 +345,14 @@ def test_change_password_revokes_other_sessions_but_keeps_current(client: TestCl
     )
     client.post(
         "/api/v1/auth/login",
-        json={"email": "changepw-sessions@example.com", "password": "correct-password"},
+        json={"identifier": "changepw-sessions@example.com", "password": "correct-password"},
     )
     other_session_refresh_cookie = client.cookies["refresh_token"]
 
     # A second login starts a second session, overwriting the cookie jar with its own cookie.
     second_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "changepw-sessions@example.com", "password": "correct-password"},
+        json={"identifier": "changepw-sessions@example.com", "password": "correct-password"},
     )
     current_headers = {"Authorization": f"Bearer {second_login.json()['data']['access_token']}"}
 

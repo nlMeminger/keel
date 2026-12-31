@@ -1,10 +1,13 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import Session, User
+from app.auth.schemas import Username
 from app.config import settings
 from app.core.errors import AppError
 from app.core.rate_limit import REFRESH_LIMIT, enforce_rate_limit
@@ -13,22 +16,59 @@ from app.core.security import generate_opaque_token, hash_password, hash_token, 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
 
+_email_adapter: TypeAdapter[str] = TypeAdapter(EmailStr)
+_username_adapter: TypeAdapter[str] = TypeAdapter(Username)
 
-def register_user(db: DbSession, email: str, password: str, name: str) -> User:
+
+def commit_user(db: DbSession) -> None:
+    """Commits a created or edited user, turning a duplicate username into a 409.
+
+    Relies on the unique index rather than looking the name up first, so two requests racing
+    for the same username get the same answer as two requests in sequence.
+    """
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        diag = getattr(exc.orig, "diag", None)
+        if diag is not None and diag.constraint_name == "ix_users_username":
+            raise AppError(409, "username_taken", "This username is already taken.") from exc
+        raise
+
+
+def register_user(
+    db: DbSession, email: str, password: str, name: str, username: str | None
+) -> User:
     existing = db.scalar(select(User).where(User.email == email))
     if existing is not None:
         raise AppError(409, "email_taken", "An account with this email already exists.")
-    user = User(email=email, password_hash=hash_password(password), name=name)
+    user = User(email=email, username=username, password_hash=hash_password(password), name=name)
     db.add(user)
-    db.commit()
+    commit_user(db)
     db.refresh(user)
     return user
 
 
-def authenticate_user(db: DbSession, email: str, password: str) -> User:
-    user = db.scalar(select(User).where(User.email == email))
+def find_user_by_identifier(db: DbSession, identifier: str) -> User | None:
+    """Looks up a login identifier: an email if it contains "@", otherwise a username.
+
+    Runs it through the same validation as registration, so it is normalized the way the
+    stored value was. Anything malformed can't belong to a user, so it is simply not found.
+    """
+    try:
+        if "@" in identifier:
+            email = _email_adapter.validate_python(identifier)
+            return db.scalar(select(User).where(User.email == email))
+        username = _username_adapter.validate_python(identifier)
+        return db.scalar(select(User).where(User.username == username))
+    except ValidationError:
+        return None
+
+
+def authenticate_user(user: User | None, password: str) -> User:
+    """Checks the password for the user a login identifier resolved to (`None` if no match)."""
     if user is None or not verify_password(password, user.password_hash):
-        raise AppError(401, "invalid_credentials", "Incorrect email or password.")
+        raise AppError(401, "invalid_credentials", "Incorrect email, username or password.")
     if user.status != "active":
         raise AppError(403, "account_suspended", "This account is suspended.")
     return user
@@ -187,13 +227,16 @@ def update_profile(
     name: str | None,
     timezone: str | None,
     dashboard_layout: list[dict[str, object]] | None = None,
+    username: str | None = None,
 ) -> User:
     if name is not None:
         user.name = name
+    if username is not None:
+        user.username = username
     if timezone is not None:
         user.timezone = timezone
     if dashboard_layout is not None:
         user.dashboard_layout = dashboard_layout
-    db.commit()
+    commit_user(db)
     db.refresh(user)
     return user

@@ -329,3 +329,83 @@ def test_delete_user_removes_plaid_items_for_linked_banks(
     db.expire_all()
     assert db.scalar(select(User).where(User.id == target_id)) is None
     assert db.scalar(select(Bank).where(Bank.id == bank_id)) is None
+
+
+def test_admin_sets_and_changes_a_username(
+    client: TestClient,
+    register_and_login: Callable[[str], tuple[str, uuid.UUID]],
+    db: OrmSession,
+) -> None:
+    admin_token, _ = _make_admin(client, register_and_login, db, "admin-username@example.com")
+    headers = _auth_headers(admin_token)
+    created = client.post(
+        "/api/v1/admin/users",
+        json={
+            "email": "named@example.com",
+            "name": "Named",
+            "username": "First.Name",
+            "password": "a-real-password",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201
+    assert created.json()["data"]["user"]["username"] == "first.name"
+
+    user_id = created.json()["data"]["user"]["id"]
+    updated = client.patch(
+        f"/api/v1/admin/users/{user_id}", json={"username": "second"}, headers=headers
+    )
+    assert updated.status_code == 200
+    assert updated.json()["data"]["username"] == "second"
+
+    # Editing something else leaves the username alone.
+    client.patch(f"/api/v1/admin/users/{user_id}", json={"name": "Renamed"}, headers=headers)
+    fetched = client.get(f"/api/v1/admin/users/{user_id}", headers=headers)
+    assert fetched.json()["data"]["username"] == "second"
+
+    login = client.post(
+        "/api/v1/auth/login", json={"identifier": "second", "password": "a-real-password"}
+    )
+    assert login.status_code == 200
+
+
+def test_admin_cannot_assign_a_taken_or_invalid_username(
+    client: TestClient,
+    register_and_login: Callable[[str], tuple[str, uuid.UUID]],
+    db: OrmSession,
+) -> None:
+    admin_token, admin_id = _make_admin(client, register_and_login, db, "admin-taken@example.com")
+    _, other_id = register_and_login("other-taken@example.com")
+    headers = _auth_headers(admin_token)
+    client.patch(f"/api/v1/admin/users/{admin_id}", json={"username": "taken"}, headers=headers)
+
+    for resp in (
+        client.patch(
+            f"/api/v1/admin/users/{other_id}", json={"username": "TAKEN"}, headers=headers
+        ),
+        client.post(
+            "/api/v1/admin/users",
+            json={"email": "new-taken@example.com", "name": "N", "username": "Taken"},
+            headers=headers,
+        ),
+    ):
+        assert resp.status_code == 409
+        assert resp.json()["error"]["code"] == "username_taken"
+
+    invalid = client.patch(
+        f"/api/v1/admin/users/{other_id}", json={"username": "a@b"}, headers=headers
+    )
+    assert invalid.status_code == 422
+
+
+def test_non_admin_cannot_set_another_users_username(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    _, victim_id = register_and_login("username-victim@example.com")
+    token, _ = register_and_login("username-intruder@example.com")
+    resp = client.patch(
+        f"/api/v1/admin/users/{victim_id}",
+        json={"username": "hijacked"},
+        headers=_auth_headers(token),
+    )
+    assert resp.status_code == 403
