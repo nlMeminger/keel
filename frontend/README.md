@@ -11,3 +11,4 @@ See the repo root [CLAUDE.md](../CLAUDE.md), [SPEC.md](../SPEC.md), and [API_SPE
 - `npm run lint` — ESLint
 - `npm run format` — Prettier write
 - `npm test` — Vitest
+- `npm run test:layout` — opens every page at phone widths in Chromium and fails if anything overflows (`npx playwright install chromium` once first)

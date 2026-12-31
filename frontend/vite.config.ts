@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Playwright owns e2e/, so keep Vitest out of it.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })
