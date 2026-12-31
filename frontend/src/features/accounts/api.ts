@@ -10,18 +10,29 @@ export type Holding = components['schemas']['HoldingPublic']
 export type HoldingCreateInput = components['schemas']['HoldingCreateRequest']
 export type HoldingUpdateInput = components['schemas']['HoldingUpdateRequest']
 
+// The most the API returns in one page (backend/app/dependencies.py).
+const MAX_PAGE_SIZE = 200
+
+/** Every account matching the filters. The API pages its lists and returns 25 by default, so this
+ * asks for the largest page and keeps going until the last one. */
 export function useAccounts(filters: { type?: string; active?: boolean; bank_id?: string } = {}) {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ page_size: String(MAX_PAGE_SIZE) })
   if (filters.type) params.set('type', filters.type)
   if (filters.active !== undefined) params.set('active', String(filters.active))
   if (filters.bank_id) params.set('bank_id', filters.bank_id)
-  const query = params.toString()
   return useQuery({
     queryKey: ['accounts', filters],
-    queryFn: () =>
-      apiFetch<PaginatedResponse<Account>>(`/accounts${query ? `?${query}` : ''}`).then(
-        (r) => r.data,
-      ),
+    queryFn: async () => {
+      const accounts: Account[] = []
+      let totalPages = 1
+      for (let page = 1; page <= totalPages; page++) {
+        params.set('page', String(page))
+        const response = await apiFetch<PaginatedResponse<Account>>(`/accounts?${params}`)
+        accounts.push(...response.data)
+        totalPages = response.pagination.total_pages
+      }
+      return accounts
+    },
   })
 }
 
