@@ -38,7 +38,9 @@ describe('ChangePasswordPage', () => {
   it('navigates home on a successful change', async () => {
     mockMe()
     server.use(
-      http.post('/api/v1/auth/change-password', () => HttpResponse.json({ data: { success: true } })),
+      http.post('/api/v1/auth/change-password', () =>
+        HttpResponse.json({ data: { success: true } }),
+      ),
     )
     renderChangePasswordPage()
 
