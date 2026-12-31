@@ -5,6 +5,14 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // Proxied server-side (container-to-container) so the browser always calls the
+    // same host/port that served the page itself - works from localhost, a LAN IP,
+    // or Tailscale alike, with no hardcoded backend address to keep in sync.
+    proxy: {
+      '/api': 'http://backend:8000',
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
