@@ -176,7 +176,7 @@ Needed because the app must run fully without any Plaid connection — manual ac
 | PATCH | `/metrics/{id}` | Correct a past entry |
 | DELETE | `/metrics/{id}` | Remove an entry |
 
-`type=account_balance`/`type=asset_value` entries are usually written implicitly, not posted directly: `PATCH /accounts/{account_id}` on a manual account and `PATCH /assets/{asset_id}` both write one automatically on every value change, and the scheduled balance-sync job (§16) writes one for Plaid-linked accounts on every refresh. Either way, every account *and* every asset ends up with a real value history in the same table — which is what makes `/reports/net-worth-history` below possible without Plaid, and inclusive of assets.
+`type=account_balance`/`type=asset_value` entries are usually written implicitly, not posted directly: `PATCH /accounts/{account_id}` on a manual account and `PATCH /assets/{asset_id}` both write one automatically on every value change, and every balance sync of a Plaid-linked account (linking, "Sync now", or the scheduled job, §16) writes one when the balance changes, or when the account has no entry yet. When one account or asset has several entries on the same date, the most recently created one counts as that day's value. Either way, every account *and* every asset ends up with a real value history in the same table — which is what makes `/reports/net-worth-history` below possible without Plaid, and inclusive of assets.
 
 ## 15. Dashboard & Reports
 | Method | Path | Description |
