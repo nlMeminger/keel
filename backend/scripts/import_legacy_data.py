@@ -50,6 +50,7 @@ from app.core.security import hash_password  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.goals.models import GoalContribution, SavingsGoal  # noqa: E402
 from app.holdings.models import Holding  # noqa: E402
+from app.holdings.service import known_cost_basis  # noqa: E402
 from app.merchants.models import Merchant  # noqa: E402
 from app.recurring_transactions.models import RecurringTransaction  # noqa: E402
 from app.transactions.models import Transaction  # noqa: E402
@@ -374,7 +375,7 @@ class LegacyImporter:
                     symbol=row.symbol or "UNKNOWN",
                     name=row.symbol or "Unknown security",
                     quantity=quantity,
-                    cost_basis=_decimal(row.cost_basis) or Decimal("0"),
+                    cost_basis=known_cost_basis(_decimal(row.cost_basis), current_value),
                     current_value=current_value,
                     source="plaid",
                 )

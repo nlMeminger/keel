@@ -27,6 +27,7 @@ from app.core.plaid_client import (
     plaid_error_to_app_error,
 )
 from app.holdings.models import Holding
+from app.holdings.service import known_cost_basis
 from app.metrics.models import Metric
 
 T = TypeVar("T")
@@ -279,18 +280,24 @@ def _pull_holdings(
         if account is None:
             continue
         quantity = Decimal(str(plaid_holding.quantity))
-        cost_basis = (
+        current_value = Decimal(str(plaid_holding.institution_value))
+        cost_basis = known_cost_basis(
             Decimal(str(plaid_holding.cost_basis))
             if plaid_holding.cost_basis is not None
-            else Decimal("0")
+            else None,
+            current_value,
         )
-        current_value = Decimal(str(plaid_holding.institution_value))
 
         key = (account.id, plaid_holding.security_id)
         holding = holdings.get(key)
         if holding is not None:
             holding.quantity += quantity
-            holding.cost_basis += cost_basis
+            # One part with an unknown cost makes the total unknown too.
+            holding.cost_basis = (
+                holding.cost_basis + cost_basis
+                if holding.cost_basis is not None and cost_basis is not None
+                else None
+            )
             holding.current_value = (holding.current_value or Decimal("0")) + current_value
             continue
 

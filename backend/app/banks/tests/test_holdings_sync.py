@@ -169,3 +169,31 @@ def test_syncing_twice_with_the_same_data_gives_the_same_result(
     before = (_held(db, "ira"), _held(db, "taxable"))
     pull_accounts_and_holdings(db, *linked)
     assert (_held(db, "ira"), _held(db, "taxable")) == before
+
+
+def _cost_after_sync(
+    db: OrmSession, linked: Linked, fake_plaid: FakePlaid, *costs: float | None
+) -> Decimal | None:
+    """Syncs one 100.00 position per given cost, all for the same security, and returns the
+    cost stored for the resulting holding."""
+    fake_plaid.holdings = []
+    for cost in costs:
+        fake_plaid.add_holding("ira", "cash", quantity=100, value=100, cost=cost)
+    pull_accounts_and_holdings(db, *linked)
+    [holding] = db.scalars(select(Holding).where(Holding.security_id == "cash"))
+    return holding.cost_basis
+
+
+@pytest.mark.parametrize("reported", [None, 0.0])
+def test_a_missing_or_zero_cost_is_stored_as_unknown_until_plaid_reports_one(
+    db: OrmSession, linked: Linked, fake_plaid: FakePlaid, reported: float | None
+) -> None:
+    assert _cost_after_sync(db, linked, fake_plaid, reported) is None
+    assert _cost_after_sync(db, linked, fake_plaid, 60.0) == Decimal("60.00")
+
+
+def test_one_part_with_an_unknown_cost_makes_the_total_unknown(
+    db: OrmSession, linked: Linked, fake_plaid: FakePlaid
+) -> None:
+    assert _cost_after_sync(db, linked, fake_plaid, 60.0, None) is None
+    assert _cost_after_sync(db, linked, fake_plaid, None, 60.0) is None
