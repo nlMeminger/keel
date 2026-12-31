@@ -53,12 +53,24 @@ const pages: PageCase[] = [
     heading: 'Dashboard',
     states: {
       'customize mode': (page) => page.getByRole('button', { name: 'Customize' }).click(),
-      'navigation menu': async (page) => {
-        await page.locator('.mantine-Burger-root').click()
-        const lastLink = page.getByRole('link', { name: 'Audit log' })
-        await lastLink.scrollIntoViewIfNeeded()
-        await expect(lastLink).toBeInViewport({ ratio: 0.9 })
-      },
+      // Every group in turn: the last page in it has to be reachable by scrolling.
+      ...Object.fromEntries(
+        [
+          ['Accounts', 'Assets'],
+          ['Transactions', 'Merchants'],
+          ['Planning', 'Goals'],
+          ['Admin', 'Audit log'],
+        ].map(([group, lastPage]) => [
+          `navigation menu, ${group} open`,
+          async (page: Page) => {
+            await page.getByRole('button', { name: 'Navigation menu' }).click()
+            await page.getByRole('button', { name: group, exact: true }).click()
+            const lastLink = page.getByRole('link', { name: lastPage, exact: true })
+            await lastLink.scrollIntoViewIfNeeded()
+            await expect(lastLink).toBeInViewport({ ratio: 0.9 })
+          },
+        ]),
+      ),
       'account menu': async (page) => {
         await page.getByRole('button', { name: 'Account menu' }).click()
         await expect(page.getByRole('menu')).toBeVisible()
