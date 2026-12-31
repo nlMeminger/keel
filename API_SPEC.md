@@ -19,16 +19,20 @@ Scope: endpoint design only, no implementation. Builds on [SPEC.md](SPEC.md) —
 ## 1. Auth
 | Method | Path | Description |
 |---|---|---|
-| POST | `/auth/register` | Create account (email, password, name) |
-| POST | `/auth/login` | Creates a new `Session` row (new `family_id`), sets refresh cookie, returns access token |
+| POST | `/auth/register` | Create account (email, password, name, optional `username`). 409 `username_taken` on a duplicate username |
+| POST | `/auth/login` | `{ identifier, password }`, where `identifier` is an email or a username. Creates a new `Session` row (new `family_id`), sets refresh cookie, returns access token |
 | POST | `/auth/refresh` | Validates the refresh cookie against an active `Session` row, **rotates** it (revoke old row, issue new row in the same `family_id`), returns a new access token + refresh cookie |
 | POST | `/auth/logout` | Revokes the current session only |
 | GET | `/auth/sessions` | List the current user's own active sessions (`created_at`, `last_used_at`, `user_agent`, which one is "this session") |
 | DELETE | `/auth/sessions/{session_id}` | Revoke one of your own sessions (e.g. a lost phone) |
 | DELETE | `/auth/sessions` | Revoke every session except the current one ("log out everywhere else") |
-| GET | `/auth/me` | Current user profile |
-| PATCH | `/auth/me` | Update own profile/settings (timezone, name); always acts on the token's identity |
+| GET | `/auth/me` | Current user profile, including `username` (`null` if not set) |
+| PATCH | `/auth/me` | Update own profile/settings (timezone, name, username); always acts on the token's identity. 409 `username_taken` on a duplicate username |
 | POST | `/auth/change-password` | Self-service password change: `{ current_password, new_password }`. Requires the current password (not just a valid access token) and clears `must_change_password`. Revokes every other session, same as an admin-initiated reset |
+
+**Usernames:** optional, so email is always required and always works for login. 3 to 30 characters: letters, numbers, `.`, `_`, `-`, starting with a letter or number. They are stored in lowercase, which makes them case-insensitive, and are unique across all users. A username can be changed at any time but not removed: as with the other profile fields, `null` or leaving it out means "no change".
+
+**Login identifiers:** surrounding spaces are trimmed. An `identifier` containing `@` is looked up as an email, anything else as a username, and the two can't collide because usernames can't contain `@`. An unknown or malformed identifier and a wrong password all return the same 401. Failed and successful attempts count toward one limit per IP and user, whichever identifier was used; an identifier that matches nobody is counted under its own lowercased text.
 
 **Refresh-token theft detection:** if a *revoked* session's token is ever presented again (a replayed/stolen token — rotation means a legitimate client would never do this), the entire `family_id` is revoked immediately, not just that one row, forcing a real re-login. Access tokens are short-lived (~15 min, stateless JWT); refresh tokens are opaque values with only their hash stored (same pattern as passwords and API tokens below), sliding ~30-day expiry capped at 90 days absolute.
 
@@ -220,9 +224,9 @@ All `/admin/*` routes require `role=admin`, checked by a separate dependency fro
 | Method | Path | Description |
 |---|---|---|
 | GET | `/admin/users` | List all users (filter: `role`, `status`) |
-| POST | `/admin/users` | Admin-provision a new user (email, name, role; initial password set via the same flow as reset below) |
+| POST | `/admin/users` | Admin-provision a new user (email, name, role, optional username; initial password set via the same flow as reset below) |
 | GET | `/admin/users/{user_id}` | Account metadata — status, created_at, last_login, linked-bank count, Plaid access settings + this month's call count. **Not** their transactions/balances; full financial-data access isn't part of this surface (see note below) |
-| PATCH | `/admin/users/{user_id}` | Edit profile fields (name, email, timezone), role, or status (active/suspended). Rejects demoting the last remaining admin, and rejects an admin suspending their own account |
+| PATCH | `/admin/users/{user_id}` | Edit profile fields (name, email, username, timezone), role, or status (active/suspended). Rejects demoting the last remaining admin, and rejects an admin suspending their own account |
 | POST | `/admin/users/{user_id}/reset-password` | Admin sets a new password directly (or omit the value to auto-generate one). Forces `must_change_password` on next login and revokes all of that user's sessions (§1) |
 | DELETE | `/admin/users/{user_id}` | Hard-delete a user and their data. Requires `{ "confirm": true }`; irreversible. First calls Plaid's `item/remove` for every one of the user's linked banks (same as `DELETE /banks/{bank_id}`, §3) so nothing keeps accruing Plaid API cost after the user is gone |
 | POST | `/admin/users/{user_id}/revoke-sessions` | Force logout everywhere (invalidate all refresh tokens) |

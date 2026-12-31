@@ -58,7 +58,7 @@ Goal: register → log in → authenticated request → refresh → logout works
   - Success: running it against an empty database creates exactly one `role='admin'` user; running it again doesn't silently create an unaudited second admin.
 - **2.6 — Rate limiting** on login/register/refresh ([SPEC.md §6](SPEC.md#6-security-baseline-non-negotiable-from-day-one) starting numbers).
   - Depends on: 2.3
-  - Success: a test firing 6 login attempts for the same IP+username inside 15 minutes gets a 429 on the 6th; a legitimate attempt after the window resets succeeds.
+  - Success: a test firing 6 login attempts for the same IP+user inside 15 minutes gets a 429 on the 6th; a legitimate attempt after the window resets succeeds.
 - **2.7 — Frontend auth screens.** Login, register, session management, token storage + refresh interceptor, protected-route wrapper.
   - Depends on: 2.3, 1.2
   - Success: a user can register/log in through the actual UI, stay logged in across a token-expiry refresh with no visible interruption, and logging out clears client state and redirects.
