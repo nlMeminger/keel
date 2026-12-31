@@ -4,6 +4,7 @@ import {
   Burger,
   Divider,
   Group,
+  Indicator,
   Menu,
   NavLink,
   Stack,
@@ -38,6 +39,7 @@ import {
 } from '@tabler/icons-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../features/auth/api'
+import { useNotifications } from '../features/notifications/api'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: IconLayoutDashboard },
@@ -52,9 +54,6 @@ const navItems = [
   { to: '/goals', label: 'Goals', icon: IconTarget },
   { to: '/recurring-transactions', label: 'Recurring', icon: IconCalendarRepeat },
   { to: '/assets', label: 'Assets', icon: IconPigMoney },
-  { to: '/notifications', label: 'Notifications', icon: IconBell },
-  { to: '/settings/sessions', label: 'Sessions', icon: IconDevices },
-  { to: '/settings/password', label: 'Change password', icon: IconKey },
 ]
 
 const adminNavItems = [
@@ -70,6 +69,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { data: user } = useMe()
   const logout = useLogout()
+  const { data: unread = [] } = useNotifications(true)
+  const hasUnread = unread.length > 0
 
   return (
     <AppShell
@@ -80,10 +81,29 @@ export function AppLayout() {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Group>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+              aria-label="Navigation menu"
+              aria-expanded={opened}
+            />
             <Title order={3}>Keel</Title>
           </Group>
           <Group gap="xs">
+            {/* The dot is only visible, so the label says the same to screen readers. */}
+            <Indicator disabled={!hasUnread} offset={5} size={8}>
+              <ActionIcon
+                component={Link}
+                to="/notifications"
+                variant="subtle"
+                aria-label={hasUnread ? 'Notifications (unread)' : 'Notifications'}
+                onClick={close}
+              >
+                <IconBell size={18} />
+              </ActionIcon>
+            </Indicator>
             <ActionIcon
               variant="subtle"
               aria-label="Toggle color scheme"
@@ -99,6 +119,23 @@ export function AppLayout() {
               </Menu.Target>
               <Menu.Dropdown>
                 {user && <Menu.Label>{user.name}</Menu.Label>}
+                <Menu.Item
+                  component={Link}
+                  to="/settings/sessions"
+                  leftSection={<IconDevices size={16} />}
+                  onClick={close}
+                >
+                  Sessions
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to="/settings/password"
+                  leftSection={<IconKey size={16} />}
+                  onClick={close}
+                >
+                  Change password
+                </Menu.Item>
+                <Menu.Divider />
                 <Menu.Item
                   leftSection={<IconLogout size={16} />}
                   onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login') })}
