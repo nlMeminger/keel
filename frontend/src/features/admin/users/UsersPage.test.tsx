@@ -25,6 +25,7 @@ function pageOf(items: object[]) {
 const activeUser = {
   id: 'u1',
   email: 'active@example.com',
+  username: 'active.user',
   name: 'Active User',
   role: 'user',
   status: 'active',
@@ -42,6 +43,7 @@ describe('UsersPage', () => {
     server.use(http.get('/api/v1/admin/users', () => HttpResponse.json(pageOf([activeUser]))))
     renderPage()
     expect(await screen.findByText('active@example.com')).toBeInTheDocument()
+    expect(screen.getByText('active.user')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
   })
 

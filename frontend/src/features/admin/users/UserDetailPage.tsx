@@ -9,9 +9,11 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ApiError } from '../../../lib/api-client'
 import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
+import { UsernameInput } from '../../auth/UsernameInput'
 import {
   USER_STATUS_COLOR,
   useAdminUser,
@@ -27,12 +29,15 @@ export function UserDetailPage() {
   const navigate = useNavigate()
   const { data: user, isLoading, isError } = useAdminUser(userId ?? '')
   const updateUser = useUpdateAdminUser(userId ?? '')
+  // Separate from updateUser so a refused username isn't reported as a failed suspend.
+  const updateUsername = useUpdateAdminUser(userId ?? '')
   const updatePlaidAccess = useUpdatePlaidAccess(userId ?? '')
   const resetPassword = useResetPassword(userId ?? '')
   const revokeSessions = useRevokeSessions(userId ?? '')
   const deleteUser = useDeleteAdminUser()
 
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null)
+  const [username, setUsername] = useState('')
   const [plaidEnabled, setPlaidEnabled] = useState(true)
   const [monthlyCallLimit, setMonthlyCallLimit] = useState<string | number>('')
 
@@ -40,6 +45,7 @@ export function UserDetailPage() {
   // (once the user loads) rather than from a conditional useState initializer.
   useEffect(() => {
     if (user) {
+      setUsername(user.username ?? '')
       setPlaidEnabled(user.plaid_enabled)
       setMonthlyCallLimit(user.plaid_monthly_call_limit ?? '')
     }
@@ -54,6 +60,11 @@ export function UserDetailPage() {
         Failed to load user.
       </Text>
     )
+  }
+
+  function handleUsernameSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    updateUsername.mutate({ username })
   }
 
   const isSuspended = user.status === 'suspended'
@@ -74,6 +85,12 @@ export function UserDetailPage() {
               Name:
             </Text>{' '}
             {user.name}
+          </Text>
+          <Text>
+            <Text span fw={500}>
+              Username:
+            </Text>{' '}
+            {user.username ?? 'not set'}
           </Text>
           <Text>
             <Text span fw={500}>
@@ -140,6 +157,28 @@ export function UserDetailPage() {
         <Text role="status">Temporary password (shown once): {temporaryPassword}</Text>
       )}
       {revokeSessions.isSuccess && <Text role="status">Sessions revoked.</Text>}
+
+      <Paper withBorder p="md" radius="lg">
+        <form onSubmit={handleUsernameSubmit}>
+          <Stack gap="sm">
+            <UsernameInput value={username} onChange={setUsername} required />
+            {updateUsername.isError && (
+              <Text role="alert" c="red" size="sm">
+                {updateUsername.error instanceof ApiError
+                  ? updateUsername.error.message
+                  : 'Could not save username.'}
+              </Text>
+            )}
+            <Button
+              type="submit"
+              loading={updateUsername.isPending}
+              disabled={username === (user.username ?? '')}
+            >
+              Save username
+            </Button>
+          </Stack>
+        </form>
+      </Paper>
 
       <Paper withBorder p="md" radius="lg">
         <Stack gap="sm">
