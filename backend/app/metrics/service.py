@@ -111,7 +111,7 @@ def list_metrics_stmt(
         stmt = stmt.where(Metric.date >= date_from)
     if date_to is not None:
         stmt = stmt.where(Metric.date <= date_to)
-    return stmt.order_by(Metric.date.desc())
+    return stmt.order_by(Metric.date.desc(), Metric.created_at.desc())
 
 
 def update_metric(
