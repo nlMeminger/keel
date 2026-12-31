@@ -147,7 +147,7 @@ describe('BanksPage', () => {
     await userEvent.click(await bankToggle('Chase'))
     const row = await screen.findByRole('link', { name: /Chase Checking/ })
     expect(row).toHaveAttribute('href', '/accounts/a1')
-    await userEvent.click(within(row).getByText('100.00'))
+    await userEvent.click(within(row).getByText('$100.00'))
 
     await userEvent.click(await screen.findByRole('link', { name: 'Back to banks' }))
     expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'true')
@@ -340,7 +340,7 @@ describe('BanksPage', () => {
     const toggle = await bankToggle('Chase')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
-    expect(await screen.findByText('250.00')).toBeInTheDocument()
+    expect(await screen.findByText('$250.00')).toBeInTheDocument()
   }, 8_000)
 
   it('a failed sync surfaces an error instead of a spinner that never resolves', async () => {

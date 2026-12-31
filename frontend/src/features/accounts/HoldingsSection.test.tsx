@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '../../test/mocks/server'
@@ -34,6 +35,39 @@ describe('HoldingsSection', () => {
     renderWithProviders(<HoldingsSection accountId="a1" />)
 
     expect(await screen.findByText(/CASH — 5 units, cost basis unknown/)).toBeInTheDocument()
-    expect(screen.getByText(/VTI — 5 units, cost basis 400.00/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/VTI — 5 units, cost basis \$400\.00 \(current value \$500\.00\)/),
+    ).toBeInTheDocument()
+  })
+
+  it('sets the value of a manual holding from a field that shows $ and commas', async () => {
+    let currentValue = '500.00'
+    server.use(
+      http.get('/api/v1/accounts/a1/holdings', () =>
+        HttpResponse.json({
+          data: [{ ...holding('VTI', '400.00'), source: 'manual', current_value: currentValue }],
+          pagination: { page: 1, page_size: 25, total_count: 1, total_pages: 1 },
+        }),
+      ),
+      http.patch('/api/v1/accounts/a1/holdings/VTI', async ({ request }) => {
+        const body = (await request.json()) as { current_value: string }
+        expect(body).toEqual({ current_value: '1200.5' })
+        currentValue = '1200.50'
+        return HttpResponse.json({
+          data: { ...holding('VTI', '400.00'), current_value: '1200.50' },
+        })
+      }),
+    )
+    renderWithProviders(<HoldingsSection accountId="a1" />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Set value' }))
+    const input = screen.getByLabelText('Current value of VTI')
+    expect(input).toHaveValue('$500.00')
+    await userEvent.clear(input)
+    await userEvent.type(input, '$1,200.5')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText(/current value \$1,200\.50/)).toBeInTheDocument()
+    expect(input).not.toBeInTheDocument()
   })
 })

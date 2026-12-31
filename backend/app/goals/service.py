@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
 from app.core.errors import AppError
+from app.core.money import format_usd
 from app.goals.models import GoalContribution, SavingsGoal
 from app.notifications import service as notifications_service
 
@@ -97,7 +98,7 @@ def _notify_if_milestone_crossed(db: DbSession, user: User, goal: SavingsGoal) -
             user.id,
             notification_type,
             title=f'"{goal.name}" reached {threshold}% of its target',
-            body=f"Progress is now {progress} of {goal.target_amount}.",
+            body=f"Progress is now {format_usd(progress)} of {format_usd(goal.target_amount)}.",
             related_type="savings_goal",
             related_id=goal.id,
         )

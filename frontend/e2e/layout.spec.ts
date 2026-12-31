@@ -32,6 +32,7 @@ async function openDialog(page: Page, name: string) {
 }
 
 const dialog = (name: string) => ({ [`${name} dialog`]: (page: Page) => openDialog(page, name) })
+const setValue = { 'setting a value': (page: Page) => clickAll(page, 'Set value') }
 const editMode = { 'edit mode': (page: Page) => clickAll(page, 'Edit') }
 
 const pages: PageCase[] = [
@@ -100,6 +101,7 @@ const pages: PageCase[] = [
     heading: 'Accounts',
     states: {
       ...editMode,
+      ...setValue,
       ...dialog('Add account'),
       // The type with the most fields, plus the extra field for a new bank.
       'Add account dialog, every field': async (page) => {
@@ -109,7 +111,12 @@ const pages: PageCase[] = [
       },
     },
   },
-  { route: '/accounts/:accountId', url: '/accounts/investment', heading: LONG_NAME },
+  {
+    route: '/accounts/:accountId',
+    url: '/accounts/investment',
+    heading: LONG_NAME,
+    states: setValue,
+  },
   { route: '/assets', heading: 'Assets', states: { ...editMode, ...dialog('Add asset') } },
   { route: '/budgets', heading: 'Budgets', states: dialog('Add budget') },
   {

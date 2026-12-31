@@ -34,8 +34,8 @@ describe('AccountDetailPage', () => {
     renderAccountDetailPage()
 
     expect(await screen.findByRole('heading', { name: 'Rewards Card' })).toBeInTheDocument()
-    expect(screen.getByText('250.00')).toBeInTheDocument()
-    expect(screen.getByText('Credit limit: 5000')).toBeInTheDocument()
+    expect(screen.getByText('$250.00')).toBeInTheDocument()
+    expect(screen.getByText('Credit limit: $5,000.00')).toBeInTheDocument()
     expect(screen.getByText('APR (%): 19.99')).toBeInTheDocument()
   })
 

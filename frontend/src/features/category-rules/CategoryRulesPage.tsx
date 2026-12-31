@@ -14,7 +14,9 @@ import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { MoneyInput } from '../../components/MoneyInput'
 import { useJobPolling } from '../../hooks/use-job-polling'
+import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useApplyCategoryRules,
@@ -94,20 +96,8 @@ function CreateRuleForm() {
             ]}
           />
           <Group grow>
-            <TextInput
-              label="Min amount"
-              type="number"
-              step="0.01"
-              value={amountMin}
-              onChange={(e) => setAmountMin(e.target.value)}
-            />
-            <TextInput
-              label="Max amount"
-              type="number"
-              step="0.01"
-              value={amountMax}
-              onChange={(e) => setAmountMax(e.target.value)}
-            />
+            <MoneyInput signed label="Min amount" value={amountMin} onChange={setAmountMin} />
+            <MoneyInput signed label="Max amount" value={amountMax} onChange={setAmountMax} />
             <TextInput
               label="Priority"
               type="number"
@@ -130,8 +120,8 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
 
   const conditions = [
     rule.merchant_contains && `description contains "${rule.merchant_contains}"`,
-    rule.amount_min != null && `amount ≥ ${rule.amount_min}`,
-    rule.amount_max != null && `amount ≤ ${rule.amount_max}`,
+    rule.amount_min != null && `amount ≥ ${formatCurrency(rule.amount_min)}`,
+    rule.amount_max != null && `amount ≤ ${formatCurrency(rule.amount_max)}`,
   ].filter(Boolean)
 
   return (

@@ -13,6 +13,8 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
+import { MoneyInput } from '../../components/MoneyInput'
+import { formatCurrency } from '../../lib/format-currency'
 import { type Asset, useAssets, useCreateAsset, useDeleteAsset, useUpdateAsset } from './api'
 
 function CreateAssetForm() {
@@ -49,12 +51,10 @@ function CreateAssetForm() {
             onChange={(e) => setAssetType(e.target.value)}
             required
           />
-          <TextInput
+          <MoneyInput
             label="Current value"
-            type="number"
-            step="0.01"
             value={currentValue}
-            onChange={(e) => setCurrentValue(e.target.value)}
+            onChange={setCurrentValue}
             required
           />
           <Button type="submit" loading={createAsset.isPending}>
@@ -89,15 +89,9 @@ function AssetRow({ asset }: { asset: Asset }) {
           <Text fw={500}>{asset.name}</Text>
           <Badge variant="light">{asset.asset_type}</Badge>
           {editing ? (
-            <TextInput
-              size="xs"
-              type="number"
-              step="0.01"
-              value={currentValue}
-              onChange={(e) => setCurrentValue(e.target.value)}
-            />
+            <MoneyInput size="xs" value={currentValue} onChange={setCurrentValue} />
           ) : (
-            <Text c="dimmed">{asset.current_value}</Text>
+            <Text c="dimmed">{formatCurrency(asset.current_value)}</Text>
           )}
         </Group>
         <Group gap="xs">

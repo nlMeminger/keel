@@ -283,6 +283,8 @@ def test_crossing_90_and_100_percent_creates_exactly_one_notification_each(
     # Crosses 90% (now at 90/100).
     _spend("-40.00")
     assert _notification_types() == ["budget_threshold_90"]
+    resp = client.get("/api/v1/notifications", headers=_auth_headers(token))
+    assert resp.json()["data"][0]["body"] == "You've spent $90.00 of $100.00 this period (90%+)."
 
     # Still above 90%, not yet 100% — must not duplicate the 90% notification.
     _spend("-5.00")

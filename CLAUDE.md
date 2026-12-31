@@ -33,6 +33,7 @@ backend/
 │   │   ├── security.py          # password hashing, JWT encode/decode
 │   │   ├── encryption.py        # Plaid access_token encrypt/decrypt
 │   │   ├── rate_limit.py
+│   │   ├── money.py             # amounts as display text, for notifications
 │   │   └── errors.py            # exceptions -> {error:{code,message}} envelope
 │   ├── auth/                    # §1 — User, Session
 │   ├── plaid_link/               # §2
@@ -72,6 +73,7 @@ frontend/
 │   ├── main.tsx                  # QueryClientProvider, router
 │   ├── App.tsx
 │   ├── lib/{api-client.ts, query-client.ts, auth.ts}   # auth.ts: token storage + refresh interceptor
+│   │                             # format-currency.ts: the one way to show an amount
 │   ├── hooks/{use-job-polling.ts, use-auth.ts}         # use-job-polling.ts: ROADMAP 3.4
 │   ├── components/                # shared, feature-agnostic UI
 │   ├── types/api.ts                # generated from the backend's OpenAPI spec, not hand-written

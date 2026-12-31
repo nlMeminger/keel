@@ -142,6 +142,8 @@ def test_contributions_crossing_50_and_100_percent_create_exactly_one_notificati
         headers=_auth_headers(token),
     )
     assert _notification_types() == ["goal_milestone_50"]
+    resp = client.get("/api/v1/notifications", headers=_auth_headers(token))
+    assert resp.json()["data"][0]["body"] == "Progress is now $550.00 of $1,000.00."
 
     # Still under 100% — must not duplicate the 50% notification.
     client.post(

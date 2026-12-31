@@ -18,6 +18,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { MoneyInput } from '../../components/MoneyInput'
+import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   type Transaction,
@@ -88,12 +90,11 @@ function CreateTransactionForm() {
               })),
             ]}
           />
-          <TextInput
+          <MoneyInput
+            signed
             label="Amount (positive = inflow, negative = outflow)"
-            type="number"
-            step="0.01"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             required
           />
           <TextInput
@@ -138,7 +139,7 @@ function SuggestedTransfers() {
                 <IconArrowsExchange size={16} />
               </ThemeIcon>
               <Text size="sm">
-                {txn.date} — {txn.description} ({txn.amount})
+                {txn.date} — {txn.description} ({formatCurrency(txn.amount)})
               </Text>
               <Badge variant="outline" color="accent">
                 Suggested match
@@ -213,7 +214,7 @@ function TransactionRow({
         </Group>
       </Table.Td>
       <Table.Td c={Number(transaction.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR} fw={600}>
-        {transaction.amount}
+        {formatCurrency(transaction.amount)}
       </Table.Td>
       <Table.Td>
         <Group gap={4}>

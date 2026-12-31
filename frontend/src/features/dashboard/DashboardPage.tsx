@@ -51,6 +51,7 @@ import {
   type TileConfig,
   type TileId,
 } from '../../lib/dashboard-layout'
+import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type DashboardSummary, useDashboardSummary } from './api'
 
@@ -155,7 +156,8 @@ function BudgetsTileContent({ summary }: { summary: DashboardSummary }) {
                         <IconChartPie size={16} />
                       </ThemeIcon>
                       <Text size="sm" c="dimmed">
-                        {budget.spend_so_far} of {budget.amount_limit} spent ({percent}%)
+                        {formatCurrency(budget.spend_so_far)} of{' '}
+                        {formatCurrency(budget.amount_limit)} spent ({percent}%)
                       </Text>
                     </Group>
                     <Badge color={overBudget ? NEGATIVE_COLOR : POSITIVE_COLOR} variant="light">
@@ -200,7 +202,7 @@ function RecentTransactionsTileContent({ summary }: { summary: DashboardSummary 
                   <Table.Td>{txn.date}</Table.Td>
                   <Table.Td>{txn.description}</Table.Td>
                   <Table.Td c={Number(txn.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR}>
-                    {txn.amount}
+                    {formatCurrency(txn.amount)}
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -219,7 +221,7 @@ function renderTileContent(id: TileId, summary: DashboardSummary): ReactNode {
       return (
         <StatTileContent
           label="Net worth"
-          value={summary.net_worth}
+          value={formatCurrency(summary.net_worth)}
           icon={IconTrendingUp}
           valueColor={delta === 0 ? undefined : delta > 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
         />
@@ -228,7 +230,7 @@ function renderTileContent(id: TileId, summary: DashboardSummary): ReactNode {
       return (
         <StatTileContent
           label="Net worth change (since last month)"
-          value={`${delta >= 0 ? '+' : ''}${summary.net_worth_delta}`}
+          value={formatCurrency(summary.net_worth_delta, { plusSign: true })}
           icon={delta >= 0 ? IconTrendingUp : IconTrendingDown}
           valueColor={delta === 0 ? undefined : delta > 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
         />
@@ -237,7 +239,7 @@ function renderTileContent(id: TileId, summary: DashboardSummary): ReactNode {
       return (
         <StatTileContent
           label="This month inflow"
-          value={summary.this_month_inflow}
+          value={formatCurrency(summary.this_month_inflow)}
           icon={IconArrowUpRight}
           valueColor={POSITIVE_COLOR}
         />
@@ -246,7 +248,7 @@ function renderTileContent(id: TileId, summary: DashboardSummary): ReactNode {
       return (
         <StatTileContent
           label="This month outflow"
-          value={summary.this_month_outflow}
+          value={formatCurrency(summary.this_month_outflow)}
           icon={IconArrowDownRight}
           valueColor={NEGATIVE_COLOR}
         />

@@ -66,9 +66,11 @@ describe('DashboardPage', () => {
     server.use(http.get('/api/v1/dashboard/summary', () => HttpResponse.json({ data: summary })))
     renderWithProviders(<DashboardPage />)
 
-    expect(await screen.findByText('800.00')).toBeInTheDocument()
-    expect(screen.getByText('300.00')).toBeInTheDocument()
-    expect(screen.getByText(/50.00 of 500.00 spent/)).toBeInTheDocument()
+    expect(await screen.findByText('$800.00')).toBeInTheDocument()
+    expect(screen.getByText('+$50.00')).toBeInTheDocument()
+    expect(screen.getByText('$300.00')).toBeInTheDocument()
+    expect(screen.getByText('-$50.00')).toBeInTheDocument()
+    expect(screen.getByText(/\$50\.00 of \$500\.00 spent/)).toBeInTheDocument()
     expect(screen.getByText('Groceries')).toBeInTheDocument()
     expect(screen.getByText('710.00')).toBeInTheDocument()
   })
@@ -104,7 +106,7 @@ describe('DashboardPage', () => {
     server.use(http.get('/api/v1/dashboard/summary', () => HttpResponse.json({ data: summary })))
     renderWithProviders(<DashboardPage />)
 
-    await screen.findByText('800.00')
+    await screen.findByText('$800.00')
     expect(screen.queryByLabelText(/Drag Net worth/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
@@ -124,12 +126,12 @@ describe('DashboardPage', () => {
     )
     renderWithProviders(<DashboardPage />)
 
-    await screen.findByText('800.00')
+    await screen.findByText('$800.00')
     await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
     await userEvent.click(screen.getByLabelText('Hide Net worth'))
     await userEvent.click(screen.getByRole('button', { name: 'Done' }))
 
-    await waitFor(() => expect(screen.queryByText('800.00')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('$800.00')).not.toBeInTheDocument())
   })
 
   it('reordering tiles with the keyboard persists the new order', async () => {
@@ -145,7 +147,7 @@ describe('DashboardPage', () => {
     )
     renderWithProviders(<DashboardPage />)
 
-    await screen.findByText('800.00')
+    await screen.findByText('$800.00')
     await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
 
     // jsdom reports every element's layout rect as all-zero, which gives dnd-kit's keyboard
@@ -192,7 +194,7 @@ describe('DashboardPage', () => {
     )
     renderWithProviders(<DashboardPage />)
 
-    await screen.findByText('800.00')
+    await screen.findByText('$800.00')
     await userEvent.click(screen.getByRole('button', { name: 'Customize' }))
     await userEvent.click(screen.getByRole('button', { name: 'Layout' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Minimal' }))

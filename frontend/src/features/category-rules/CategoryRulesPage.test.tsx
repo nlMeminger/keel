@@ -46,13 +46,17 @@ describe('CategoryRulesPage', () => {
     server.use(
       http.get('/api/v1/categories', () => HttpResponse.json(pageOf([subscriptions]))),
       http.get('/api/v1/accounts', () => HttpResponse.json(pageOf([]))),
-      http.get('/api/v1/category-rules', () => HttpResponse.json(pageOf([rule]))),
+      http.get('/api/v1/category-rules', () =>
+        HttpResponse.json(pageOf([{ ...rule, amount_min: '-1500.00', amount_max: '0.00' }])),
+      ),
     )
     renderPage()
 
     const list = await screen.findByRole('list')
     expect(within(list).getByText(/Subscriptions/)).toBeInTheDocument()
-    expect(within(list).getByText(/netflix/)).toBeInTheDocument()
+    expect(within(list).getByText(/netflix/)).toHaveTextContent(
+      'amount ≥ -$1,500.00, amount ≤ $0.00 (priority 100)',
+    )
   })
 
   it('creates a rule', async () => {

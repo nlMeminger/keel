@@ -10,6 +10,7 @@ from app.auth.models import User
 from app.budgets.models import Budget
 from app.categories.models import Category
 from app.core.errors import AppError
+from app.core.money import format_usd
 from app.notifications import service as notifications_service
 from app.transactions.models import Transaction
 
@@ -138,7 +139,10 @@ def _notify_if_threshold_crossed(db: DbSession, user: User, budget: Budget) -> N
             user.id,
             notification_type,
             title=f"{scope} at {threshold}% of its limit",
-            body=f"You've spent {spend} of {budget.amount_limit} this period ({threshold}%+).",
+            body=(
+                f"You've spent {format_usd(spend)} of {format_usd(budget.amount_limit)} "
+                f"this period ({threshold}%+)."
+            ),
             related_type="budget",
             related_id=budget.id,
         )

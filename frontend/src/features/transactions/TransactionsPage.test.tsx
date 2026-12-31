@@ -80,6 +80,7 @@ describe('TransactionsPage', () => {
 
     expect(await screen.findByText(/Groceries run/)).toBeInTheDocument()
     expect(screen.getByText(/\(Groceries\)/)).toBeInTheDocument()
+    expect(screen.getByText('-$45.00')).toBeInTheDocument()
   })
 
   it('shows suggested transfers with confirm/reject controls', async () => {
@@ -92,7 +93,7 @@ describe('TransactionsPage', () => {
     setupBaseHandlers([], [suggestedTxn])
     renderTransactionsPage()
 
-    expect(await screen.findByText(/Transfer out/)).toBeInTheDocument()
+    expect(await screen.findByText(/Transfer out \(-\$45\.00\)/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm transfer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Not a transfer' })).toBeInTheDocument()
   })
@@ -138,7 +139,8 @@ describe('TransactionsPage', () => {
         if (status === 'suggested') return HttpResponse.json(pageOf([]))
         return HttpResponse.json(pageOf(created ? [txn] : []))
       }),
-      http.post('/api/v1/transactions', () => {
+      http.post('/api/v1/transactions', async ({ request }) => {
+        expect(await request.json()).toMatchObject({ amount: '-1045.00' })
         created = true
         return HttpResponse.json({ data: txn }, { status: 201 })
       }),
@@ -148,7 +150,8 @@ describe('TransactionsPage', () => {
     await waitFor(() => expect(screen.queryByText(/Loading transactions/)).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
     await userEvent.selectOptions(await screen.findByLabelText('Account'), 'a1')
-    await userEvent.type(screen.getByLabelText(/Amount/), '-45.00')
+    await userEvent.type(screen.getByLabelText(/Amount/), '-1045.00')
+    expect(screen.getByLabelText(/Amount/)).toHaveValue('-$1,045.00')
     await userEvent.type(screen.getByLabelText('Description'), 'Groceries run')
     await userEvent.type(screen.getByLabelText('Date'), '2026-01-10')
     await userEvent.click(screen.getByRole('button', { name: 'Create transaction' }))

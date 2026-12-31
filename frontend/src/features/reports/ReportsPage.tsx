@@ -1,4 +1,5 @@
 import { Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useCashFlow,
@@ -36,7 +37,7 @@ function NetWorthHistorySection() {
           {data.map((point) => (
             <Table.Tr key={point.date}>
               <Table.Td>{point.date}</Table.Td>
-              <Table.Td>{point.net_worth}</Table.Td>
+              <Table.Td>{formatCurrency(point.net_worth)}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
@@ -65,8 +66,8 @@ function CashFlowSection() {
               <Table.Td>
                 {point.period_start} – {point.period_end}
               </Table.Td>
-              <Table.Td c={POSITIVE_COLOR}>{point.inflow}</Table.Td>
-              <Table.Td c={NEGATIVE_COLOR}>{point.outflow}</Table.Td>
+              <Table.Td c={POSITIVE_COLOR}>{formatCurrency(point.inflow)}</Table.Td>
+              <Table.Td c={NEGATIVE_COLOR}>{formatCurrency(point.outflow)}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
@@ -92,7 +93,7 @@ function SpendingByCategorySection() {
           {data.map((row) => (
             <Table.Tr key={row.category_id ?? 'uncategorized'}>
               <Table.Td>{row.category_name ?? 'Uncategorized'}</Table.Td>
-              <Table.Td>{row.total}</Table.Td>
+              <Table.Td>{formatCurrency(row.total)}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
@@ -123,8 +124,8 @@ function CreditHealthSection() {
               {data.accounts.map((row) => (
                 <Table.Tr key={row.account_id}>
                   <Table.Td>{row.name}</Table.Td>
-                  <Table.Td>{row.balance}</Table.Td>
-                  <Table.Td>{row.credit_limit}</Table.Td>
+                  <Table.Td>{formatCurrency(row.balance)}</Table.Td>
+                  <Table.Td>{formatCurrency(row.credit_limit)}</Table.Td>
                   <Table.Td>{Math.round(Number(row.utilization) * 100)}%</Table.Td>
                 </Table.Tr>
               ))}
@@ -184,8 +185,8 @@ function InvestmentsSection() {
             <Table.Tr key={holding.id}>
               <Table.Td>{holding.symbol}</Table.Td>
               <Table.Td>{holding.quantity}</Table.Td>
-              <Table.Td>{holding.cost_basis ?? '—'}</Table.Td>
-              <Table.Td>{holding.current_value ?? '—'}</Table.Td>
+              <Table.Td>{formatCurrency(holding.cost_basis)}</Table.Td>
+              <Table.Td>{formatCurrency(holding.current_value)}</Table.Td>
               <Table.Td
                 c={
                   holding.gain_loss == null
@@ -195,7 +196,7 @@ function InvestmentsSection() {
                       : POSITIVE_COLOR
                 }
               >
-                {holding.gain_loss ?? '—'}
+                {formatCurrency(holding.gain_loss)}
               </Table.Td>
             </Table.Tr>
           ))}
