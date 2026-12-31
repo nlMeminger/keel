@@ -116,7 +116,7 @@ def net_worth_history(
             Metric.type.in_(("account_balance", "asset_value")),
             Metric.date <= date_to,
         )
-        .order_by(Metric.date)
+        .order_by(Metric.date, Metric.created_at)
     ).all()
 
     latest_account_value: dict[uuid.UUID, Decimal] = {}
@@ -235,6 +235,6 @@ def investment_holdings(db: DbSession, user: User) -> list[Holding]:
             select(Holding)
             .join(Account, Holding.account_id == Account.id)
             .where(Account.user_id == user.id)
-            .order_by(Holding.created_at)
+            .order_by(Holding.created_at, Holding.symbol, Holding.id)
         )
     )

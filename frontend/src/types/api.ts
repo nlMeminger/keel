@@ -529,6 +529,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/auth/change-password': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Change Password */
+    post: operations['change_password_api_v1_auth_change_password_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/me': {
     parameters: {
       query?: never
@@ -1946,6 +1963,13 @@ export interface components {
       /** Color */
       color?: string | null
     }
+    /** ChangePasswordRequest */
+    ChangePasswordRequest: {
+      /** Current Password */
+      current_password: string
+      /** New Password */
+      new_password: string
+    }
     /** CreditCardUtilization */
     CreditCardUtilization: {
       /**
@@ -2008,6 +2032,22 @@ export interface components {
       /** Budgets */
       budgets: components['schemas']['BudgetPublic'][]
       latest_credit_score: components['schemas']['CreditScoreSummary'] | null
+    }
+    /** DashboardTileConfig */
+    DashboardTileConfig: {
+      /** Id */
+      id: string
+      /**
+       * Visible
+       * @default true
+       */
+      visible: boolean
+      /**
+       * Size
+       * @default normal
+       * @enum {string}
+       */
+      size: 'normal' | 'wide'
     }
     /** Envelope[AccessTokenData] */
     Envelope_AccessTokenData_: {
@@ -2198,7 +2238,7 @@ export interface components {
       /** Quantity */
       quantity: string
       /** Cost Basis */
-      cost_basis: string
+      cost_basis: string | null
       /** Current Value */
       current_value: string | null
       /** Gain Loss */
@@ -2227,7 +2267,7 @@ export interface components {
       /** Quantity */
       quantity: string
       /** Cost Basis */
-      cost_basis: string
+      cost_basis: string | null
       /** Current Value */
       current_value: string | null
       /** Source */
@@ -2353,6 +2393,8 @@ export interface components {
       name?: string | null
       /** Timezone */
       timezone?: string | null
+      /** Dashboard Layout */
+      dashboard_layout?: components['schemas']['DashboardTileConfig'][] | null
     }
     /** MerchantCreateRequest */
     MerchantCreateRequest: {
@@ -2927,6 +2969,8 @@ export interface components {
       status: string
       /** Must Change Password */
       must_change_password: boolean
+      /** Dashboard Layout */
+      dashboard_layout: components['schemas']['DashboardTileConfig'][] | null
       /**
        * Created At
        * Format: date-time
@@ -4173,6 +4217,39 @@ export interface operations {
           [name: string]: unknown
         }
         content?: never
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  change_password_api_v1_auth_change_password_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangePasswordRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_SuccessResponse_']
+        }
       }
       /** @description Validation Error */
       422: {

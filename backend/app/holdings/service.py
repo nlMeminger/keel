@@ -11,6 +11,15 @@ from app.core.errors import AppError
 from app.holdings.models import Holding
 
 
+def known_cost_basis(cost_basis: Decimal | None, current_value: Decimal | None) -> Decimal | None:
+    """The cost to store for a holding that came from an outside source (Plaid, the legacy
+    import) rather than the user. A 0 on something with value is treated as "not reported",
+    since recording it would show the full value as profit."""
+    if cost_basis == 0 and current_value is not None and current_value > 0:
+        return None
+    return cost_basis
+
+
 def _get_investment_account(db: DbSession, user: User, account_id: uuid.UUID) -> Account:
     account = accounts_service.get_account(db, user, account_id)
     if account.account_type != "investment":
@@ -55,7 +64,11 @@ def get_holding(db: DbSession, user: User, account_id: uuid.UUID, holding_id: uu
 
 def list_holdings_stmt(db: DbSession, user: User, account_id: uuid.UUID) -> Select[Holding]:
     account = _get_investment_account(db, user, account_id)
-    return select(Holding).where(Holding.account_id == account.id).order_by(Holding.created_at)
+    return (
+        select(Holding)
+        .where(Holding.account_id == account.id)
+        .order_by(Holding.created_at, Holding.symbol, Holding.id)
+    )
 
 
 def update_holding(

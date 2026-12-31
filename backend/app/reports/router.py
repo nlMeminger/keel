@@ -143,7 +143,7 @@ def investments(
                 current_value=holding.current_value,
                 gain_loss=(
                     holding.current_value - holding.cost_basis
-                    if holding.current_value is not None
+                    if holding.current_value is not None and holding.cost_basis is not None
                     else None
                 ),
                 source=holding.source,

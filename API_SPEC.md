@@ -176,7 +176,7 @@ Needed because the app must run fully without any Plaid connection — manual ac
 | PATCH | `/metrics/{id}` | Correct a past entry |
 | DELETE | `/metrics/{id}` | Remove an entry |
 
-`type=account_balance`/`type=asset_value` entries are usually written implicitly, not posted directly: `PATCH /accounts/{account_id}` on a manual account and `PATCH /assets/{asset_id}` both write one automatically on every value change, and the scheduled balance-sync job (§16) writes one for Plaid-linked accounts on every refresh. Either way, every account *and* every asset ends up with a real value history in the same table — which is what makes `/reports/net-worth-history` below possible without Plaid, and inclusive of assets.
+`type=account_balance`/`type=asset_value` entries are usually written implicitly, not posted directly: `PATCH /accounts/{account_id}` on a manual account and `PATCH /assets/{asset_id}` both write one automatically on every value change, and every balance sync of a Plaid-linked account (linking, "Sync now", or the scheduled job, §16) writes one when the balance changes, or when the account has no entry yet. When one account or asset has several entries on the same date, the most recently created one counts as that day's value. Either way, every account *and* every asset ends up with a real value history in the same table — which is what makes `/reports/net-worth-history` below possible without Plaid, and inclusive of assets.
 
 ## 15. Dashboard & Reports
 | Method | Path | Description |
@@ -187,7 +187,7 @@ Needed because the app must run fully without any Plaid connection — manual ac
 | GET | `/reports/cash-flow` | Inflow/outflow over time, by period (`granularity` as above, default `day`). Excludes any transaction with `is_transfer=true`. Optional `date_from`/`date_to`; both default to the current calendar month |
 | GET | `/reports/spending-by-category` | Category breakdown over any date range. Excludes any transaction with `is_transfer=true`. Optional `date_from`/`date_to`; both default to the current calendar month |
 | GET | `/reports/credit-health` | Credit utilization (computed from credit accounts) **and** credit-score history (from `/metrics?type=credit_score`) together, since they're normally read as one picture. Same `granularity`/`date_from`/`date_to` defaults as net-worth-history. `overall_utilization` is `null` (not `0`) when the user has no credit_card accounts yet, so the frontend can tell "no data" apart from "no usage" |
-| GET | `/reports/investments` | Per-holding performance (quantity, cost basis, current value, gain/loss), aggregated across Plaid-sourced and manually-entered holdings alike — see `Holding` in §4 |
+| GET | `/reports/investments` | Per-holding performance (quantity, cost basis, current value, gain/loss — cost basis is `null` when unknown, and gain/loss is `null` whenever cost basis or current value is), aggregated across Plaid-sourced and manually-entered holdings alike — see `Holding` in §4 |
 
 ## 16. Sync & Background Jobs
 | Method | Path | Description |

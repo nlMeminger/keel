@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/render'
@@ -83,6 +83,34 @@ describe('ReportsPage', () => {
     expect(screen.getByText('25%')).toBeInTheDocument()
     expect(screen.getByText('VTI')).toBeInTheDocument()
     expect(screen.getByText('500.00')).toBeInTheDocument()
+  })
+
+  it('shows a dash for cost and gain when the cost is unknown', async () => {
+    mockAllReports()
+    server.use(
+      http.get('/api/v1/reports/investments', () =>
+        HttpResponse.json(
+          pageOf([
+            {
+              id: 'h1',
+              account_id: 'a2',
+              symbol: 'CASH',
+              name: 'US Dollar',
+              quantity: '500',
+              cost_basis: null,
+              current_value: '500.00',
+              gain_loss: null,
+              source: 'plaid',
+            },
+          ]),
+        ),
+      ),
+    )
+    renderWithProviders(<ReportsPage />)
+
+    const row = (await screen.findByText('CASH')).closest('tr')!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells.map((cell) => cell.textContent)).toEqual(['CASH', '500', '—', '500.00', '—'])
   })
 
   it('renders empty states for a brand-new user without erroring', async () => {

@@ -29,7 +29,7 @@ class HoldingPublic(BaseModel):
     symbol: str
     name: str
     quantity: Decimal
-    cost_basis: Decimal
+    cost_basis: Decimal | None
     current_value: Decimal | None
     source: str
     created_at: datetime

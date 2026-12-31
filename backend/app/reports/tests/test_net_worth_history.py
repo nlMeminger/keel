@@ -1,7 +1,12 @@
 import uuid
 from collections.abc import Callable
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session as OrmSession
+
+from app.metrics.models import Metric
 
 
 def _auth_headers(token: str) -> dict[str, str]:
@@ -85,3 +90,36 @@ def test_an_account_with_no_metrics_yet_contributes_nothing(
 
 def test_net_worth_history_requires_auth(client: TestClient) -> None:
     assert client.get("/api/v1/reports/net-worth-history").status_code == 401
+
+
+def test_the_later_created_of_two_same_day_entries_is_used(
+    db: OrmSession,
+    client: TestClient,
+    register_and_login: Callable[[str], tuple[str, uuid.UUID]],
+) -> None:
+    token, user_id = register_and_login("net-worth-same-day@example.com")
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Checking", "account_type": "checking", "balance": "0"},
+        headers=_auth_headers(token),
+    ).json()["data"]["id"]
+    # Inserted newest-first, so relying on insertion order would pick the wrong one.
+    for hour, value in ((15, "900.00"), (9, "1000.00")):
+        db.add(
+            Metric(
+                user_id=user_id,
+                type="account_balance",
+                value=Decimal(value),
+                date=date(2026, 1, 10),
+                account_id=uuid.UUID(account_id),
+                created_at=datetime(2026, 1, 10, hour, tzinfo=UTC),
+            )
+        )
+        db.commit()
+
+    resp = client.get(
+        "/api/v1/reports/net-worth-history",
+        params={"date_from": "2026-01-10", "date_to": "2026-01-10"},
+        headers=_auth_headers(token),
+    )
+    assert resp.json()["data"] == [{"date": "2026-01-10", "net_worth": "900.00"}]

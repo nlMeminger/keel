@@ -27,7 +27,9 @@ class Holding(Base):
     symbol: Mapped[str]
     name: Mapped[str]
     quantity: Mapped[Decimal] = mapped_column(Numeric(18, 6))
-    cost_basis: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    # Null means unknown (Plaid doesn't always report a cost), never 0 — a 0 would make the
+    # holding's whole value look like profit.
+    cost_basis: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), default=None)
     # Nullable — manual holdings don't get a live value the way Plaid-synced ones do; stays
     # null until the user optionally fills it in.
     current_value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), default=None)

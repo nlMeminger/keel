@@ -50,7 +50,7 @@ class HoldingPerformance(BaseModel):
     symbol: str
     name: str
     quantity: Decimal
-    cost_basis: Decimal
+    cost_basis: Decimal | None
     current_value: Decimal | None
     gain_loss: Decimal | None
     source: str
