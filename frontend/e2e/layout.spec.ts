@@ -138,10 +138,10 @@ const pages: PageCase[] = [
     route: '/settings/profile',
     heading: 'Profile',
     states: {
-      'username saved': async (page) => {
+      'username refused': async (page) => {
         await page.getByLabel('Username').fill('a-new-username')
         await page.getByRole('button', { name: 'Save' }).click()
-        await expect(page.getByRole('status')).toBeVisible()
+        await expect(page.getByRole('alert')).toBeVisible()
       },
     },
   },
