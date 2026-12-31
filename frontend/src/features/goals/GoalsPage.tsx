@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconTarget } from '@tabler/icons-react'
 import { useState } from 'react'
+import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Goal, useAddContribution, useCreateGoal, useDeleteGoal, useGoals } from './api'
 
@@ -115,7 +116,8 @@ function GoalRow({ goal }: { goal: Goal }) {
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          {goal.progress_amount} of {goal.target_amount} ({percent}%)
+          {formatCurrency(goal.progress_amount)} of {formatCurrency(goal.target_amount)} ({percent}
+          %)
         </Text>
         <Progress value={percent} color={POSITIVE_COLOR} />
         <Group component="form" onSubmit={handleContribute} gap="xs">

@@ -1,6 +1,7 @@
 import { Button, Group, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useState } from 'react'
 import { ApiError } from '../../lib/api-client'
+import { formatCurrency } from '../../lib/format-currency'
 import { useCreateHolding, useDeleteHolding, useHoldings, useUpdateHolding } from './api'
 
 export function HoldingsSection({ accountId }: { accountId: string }) {
@@ -85,8 +86,9 @@ export function HoldingsSection({ accountId }: { accountId: string }) {
               <Group justify="space-between">
                 <Text size="sm">
                   {holding.symbol} — {holding.quantity} units, cost basis{' '}
-                  {holding.cost_basis ?? 'unknown'}
-                  {holding.current_value && ` (current value ${holding.current_value})`}
+                  {holding.cost_basis === null ? 'unknown' : formatCurrency(holding.cost_basis)}
+                  {holding.current_value &&
+                    ` (current value ${formatCurrency(holding.current_value)})`}
                 </Text>
                 {holding.source === 'manual' && (
                   <Group gap="xs">

@@ -16,6 +16,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconChartPie } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useCategories } from '../categories/api'
+import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Budget, useBudgets, useCreateBudget, useDeleteBudget } from './api'
 
@@ -129,7 +130,8 @@ function BudgetRow({ budget, categoryName }: { budget: Budget; categoryName: str
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          {budget.spend_so_far} of {budget.amount_limit} spent ({percent}%)
+          {formatCurrency(budget.spend_so_far)} of {formatCurrency(budget.amount_limit)} spent (
+          {percent}%)
         </Text>
         <Progress
           value={Math.min(100, percent)}

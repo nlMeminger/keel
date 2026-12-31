@@ -34,7 +34,7 @@ describe('GoalsPage', () => {
 
     const list = await screen.findByRole('list')
     expect(within(list).getByText(/Vacation/)).toBeInTheDocument()
-    expect(within(list).getByText(/300.00 of 2000.00/)).toBeInTheDocument()
+    expect(within(list).getByText(/\$300\.00 of \$2,000\.00/)).toBeInTheDocument()
   })
 
   it('adding a contribution updates progress immediately from the response, no second fetch', async () => {
@@ -56,7 +56,7 @@ describe('GoalsPage', () => {
     await userEvent.type(screen.getByPlaceholderText('Contribution amount'), '150')
     await userEvent.click(screen.getByRole('button', { name: 'Add contribution' }))
 
-    expect(await within(list).findByText(/450.00 of 2000.00/)).toBeInTheDocument()
+    expect(await within(list).findByText(/\$450\.00 of \$2,000\.00/)).toBeInTheDocument()
     // Still only the one initial GET — the mutation response updated the cache directly.
     expect(fetchCount).toBe(1)
   })

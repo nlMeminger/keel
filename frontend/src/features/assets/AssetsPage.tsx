@@ -13,6 +13,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
+import { formatCurrency } from '../../lib/format-currency'
 import { type Asset, useAssets, useCreateAsset, useDeleteAsset, useUpdateAsset } from './api'
 
 function CreateAssetForm() {
@@ -97,7 +98,7 @@ function AssetRow({ asset }: { asset: Asset }) {
               onChange={(e) => setCurrentValue(e.target.value)}
             />
           ) : (
-            <Text c="dimmed">{asset.current_value}</Text>
+            <Text c="dimmed">{formatCurrency(asset.current_value)}</Text>
           )}
         </Group>
         <Group gap="xs">

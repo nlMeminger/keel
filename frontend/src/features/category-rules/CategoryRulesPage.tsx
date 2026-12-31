@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
 import { useJobPolling } from '../../hooks/use-job-polling'
+import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useApplyCategoryRules,
@@ -130,8 +131,8 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
 
   const conditions = [
     rule.merchant_contains && `description contains "${rule.merchant_contains}"`,
-    rule.amount_min != null && `amount ≥ ${rule.amount_min}`,
-    rule.amount_max != null && `amount ≤ ${rule.amount_max}`,
+    rule.amount_min != null && `amount ≥ ${formatCurrency(rule.amount_min)}`,
+    rule.amount_max != null && `amount ≤ ${formatCurrency(rule.amount_max)}`,
   ].filter(Boolean)
 
   return (

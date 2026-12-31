@@ -1,5 +1,6 @@
 import { Badge, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { Link, useParams } from 'react-router-dom'
+import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { ACCOUNT_TYPE_META, DETAIL_FIELDS, type AccountType } from './account-types'
 import { useAccount } from './api'
@@ -62,14 +63,15 @@ export function AccountDetailPage() {
             )}
           </Group>
           <Text size="xl" fw={600}>
-            {account.balance}
+            {formatCurrency(account.balance)}
           </Text>
           {detailFields.map((field) => {
             const value = detail[field.key]
             if (value === undefined || value === null || value === '') return null
             return (
               <Text key={field.key} size="sm">
-                {field.label}: {String(value)}
+                {field.label}:{' '}
+                {field.isMoney ? formatCurrency(value as string | number) : String(value)}
               </Text>
             )
           })}

@@ -80,6 +80,7 @@ describe('TransactionsPage', () => {
 
     expect(await screen.findByText(/Groceries run/)).toBeInTheDocument()
     expect(screen.getByText(/\(Groceries\)/)).toBeInTheDocument()
+    expect(screen.getByText('-$45.00')).toBeInTheDocument()
   })
 
   it('shows suggested transfers with confirm/reject controls', async () => {
@@ -92,7 +93,7 @@ describe('TransactionsPage', () => {
     setupBaseHandlers([], [suggestedTxn])
     renderTransactionsPage()
 
-    expect(await screen.findByText(/Transfer out/)).toBeInTheDocument()
+    expect(await screen.findByText(/Transfer out \(-\$45\.00\)/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm transfer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Not a transfer' })).toBeInTheDocument()
   })

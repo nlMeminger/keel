@@ -32,6 +32,7 @@ describe('AssetsPage', () => {
     renderAssetsPage()
 
     expect(await screen.findByText(/Family car/)).toBeInTheDocument()
+    expect(screen.getByText('$18,000.00')).toBeInTheDocument()
   })
 
   it('creates an asset', async () => {
@@ -74,7 +75,7 @@ describe('AssetsPage', () => {
     await userEvent.type(input, '19000')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText(/19000.00/)).toBeInTheDocument()
+    expect(await screen.findByText('$19,000.00')).toBeInTheDocument()
   })
 
   it('deletes an asset', async () => {

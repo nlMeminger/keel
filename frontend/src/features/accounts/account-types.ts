@@ -13,30 +13,35 @@ export const ACCOUNT_TYPES = [
 
 export type AccountType = (typeof ACCOUNT_TYPES)[number]
 
-export const DETAIL_FIELDS: Record<
-  AccountType,
-  { key: string; label: string; required?: boolean }[]
-> = {
-  checking: [{ key: 'overdraft_limit', label: 'Overdraft limit' }],
+interface DetailField {
+  key: string
+  label: string
+  required?: boolean
+  /** A dollar amount, shown and entered as currency, unlike a rate or a number of months. */
+  isMoney?: boolean
+}
+
+export const DETAIL_FIELDS: Record<AccountType, DetailField[]> = {
+  checking: [{ key: 'overdraft_limit', label: 'Overdraft limit', isMoney: true }],
   savings: [{ key: 'interest_rate', label: 'Interest rate (%)' }],
   credit_card: [
-    { key: 'credit_limit', label: 'Credit limit', required: true },
+    { key: 'credit_limit', label: 'Credit limit', isMoney: true, required: true },
     { key: 'apr', label: 'APR (%)' },
   ],
   investment: [{ key: 'account_subtype', label: 'Subtype (e.g. brokerage, 401k)' }],
   loan: [
-    { key: 'principal', label: 'Principal', required: true },
+    { key: 'principal', label: 'Principal', isMoney: true, required: true },
     { key: 'interest_rate', label: 'Interest rate (%)' },
     { key: 'term_months', label: 'Term (months)' },
   ],
   mortgage: [
-    { key: 'principal', label: 'Principal', required: true },
+    { key: 'principal', label: 'Principal', isMoney: true, required: true },
     { key: 'interest_rate', label: 'Interest rate (%)' },
     { key: 'term_months', label: 'Term (months)' },
-    { key: 'escrow_balance', label: 'Escrow balance' },
+    { key: 'escrow_balance', label: 'Escrow balance', isMoney: true },
   ],
   student_loan: [
-    { key: 'principal', label: 'Principal', required: true },
+    { key: 'principal', label: 'Principal', isMoney: true, required: true },
     { key: 'interest_rate', label: 'Interest rate (%)' },
     { key: 'servicer', label: 'Servicer' },
   ],

@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconCalendarRepeat } from '@tabler/icons-react'
 import { useState } from 'react'
+import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useCreateRecurringTransaction,
@@ -112,7 +113,7 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
           </Button>
         </Group>
         <Text size="sm" c="dimmed">
-          {recurring.amount_expected} / {recurring.frequency} — last paid{' '}
+          {formatCurrency(recurring.amount_expected)} / {recurring.frequency} — last paid{' '}
           {recurring.last_paid_date ?? 'never'}
         </Text>
         <Group gap="xs">

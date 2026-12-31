@@ -201,16 +201,17 @@ describe('AccountsPage', () => {
     renderAccountsPage()
 
     expect(await screen.findByText('Banking')).toBeInTheDocument()
+    expect(screen.getByText('$50.00')).toBeInTheDocument() // Credit Card's own row
     expect(screen.getByText('Credit')).toBeInTheDocument()
     expect(screen.queryByText('Investments')).not.toBeInTheDocument()
     expect(screen.queryByText('Loans')).not.toBeInTheDocument()
 
     expect(screen.getByText('Total assets')).toBeInTheDocument()
-    expect(screen.getByText('300.00')).toBeInTheDocument() // 100 + 200
+    expect(screen.getByText('$300.00')).toBeInTheDocument() // 100 + 200
     expect(screen.getByText('Total liabilities')).toBeInTheDocument()
-    expect(screen.getByText('75.00')).toBeInTheDocument() // 50 + 25
+    expect(screen.getByText('$75.00')).toBeInTheDocument() // 50 + 25
     expect(screen.getByText('Net worth')).toBeInTheDocument()
-    expect(screen.getByText('225.00')).toBeInTheDocument() // 300 - 75
+    expect(screen.getByText('$225.00')).toBeInTheDocument() // 300 - 75
   })
 
   it('deactivating an account removes it from the default (active-only) list', async () => {

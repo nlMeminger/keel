@@ -41,7 +41,7 @@ describe('RecurringTransactionsPage', () => {
 
     const list = await screen.findByRole('list')
     expect(within(list).getByText('Netflix')).toBeInTheDocument()
-    expect(within(list).getByText(/15.99 \/ monthly/)).toBeInTheDocument()
+    expect(within(list).getByText(/\$15\.99 \/ monthly/)).toBeInTheDocument()
     expect(within(list).getByText(/last paid never/)).toBeInTheDocument()
   })
 

@@ -49,7 +49,7 @@ describe('BudgetsPage', () => {
 
     const list = await screen.findByRole('list')
     expect(within(list).getByText(/Groceries/)).toBeInTheDocument()
-    expect(within(list).getByText(/45.00 of 300.00 spent/)).toBeInTheDocument()
+    expect(within(list).getByText(/\$45\.00 of \$300\.00 spent/)).toBeInTheDocument()
     expect(within(list).getByText('On track')).toBeInTheDocument()
   })
 
@@ -63,7 +63,7 @@ describe('BudgetsPage', () => {
 
     const list = await screen.findByRole('list')
     expect(await within(list).findByText('Over budget')).toBeInTheDocument()
-    expect(within(list).getByText(/360.00 of 300.00 spent \(120%\)/)).toBeInTheDocument()
+    expect(within(list).getByText(/\$360\.00 of \$300\.00 spent \(120%\)/)).toBeInTheDocument()
   })
 
   it('creates an overall budget', async () => {

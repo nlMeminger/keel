@@ -76,13 +76,13 @@ describe('ReportsPage', () => {
     mockAllReports()
     renderWithProviders(<ReportsPage />)
 
-    expect(await screen.findByText('5800.00')).toBeInTheDocument()
-    expect(screen.getByText('1000.00')).toBeInTheDocument()
+    expect(await screen.findByText('$5,800.00')).toBeInTheDocument()
+    expect(screen.getAllByText('$1,000.00')).toHaveLength(2) // Inflow and the card's credit limit
     expect(screen.getByText('Groceries')).toBeInTheDocument()
     expect(screen.getByText('Rewards card')).toBeInTheDocument()
     expect(screen.getByText('25%')).toBeInTheDocument()
     expect(screen.getByText('VTI')).toBeInTheDocument()
-    expect(screen.getByText('500.00')).toBeInTheDocument()
+    expect(screen.getByText('$500.00')).toBeInTheDocument()
   })
 
   it('shows a dash for cost and gain when the cost is unknown', async () => {
@@ -110,7 +110,7 @@ describe('ReportsPage', () => {
 
     const row = (await screen.findByText('CASH')).closest('tr')!
     const cells = within(row).getAllByRole('cell')
-    expect(cells.map((cell) => cell.textContent)).toEqual(['CASH', '500', '—', '500.00', '—'])
+    expect(cells.map((cell) => cell.textContent)).toEqual(['CASH', '500', '—', '$500.00', '—'])
   })
 
   it('renders empty states for a brand-new user without erroring', async () => {

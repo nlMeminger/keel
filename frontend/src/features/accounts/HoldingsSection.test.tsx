@@ -34,6 +34,8 @@ describe('HoldingsSection', () => {
     renderWithProviders(<HoldingsSection accountId="a1" />)
 
     expect(await screen.findByText(/CASH — 5 units, cost basis unknown/)).toBeInTheDocument()
-    expect(screen.getByText(/VTI — 5 units, cost basis 400.00/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/VTI — 5 units, cost basis \$400\.00 \(current value \$500\.00\)/),
+    ).toBeInTheDocument()
   })
 })
