@@ -174,13 +174,8 @@ function ApplyRulesSection() {
 
   return (
     <Group>
-      {/* Too long for one line on a small phone, so the label may wrap. */}
       <Button
         variant="light"
-        h="auto"
-        mih={36}
-        py={6}
-        styles={{ label: { whiteSpace: 'normal' } }}
         loading={applyRules.isPending}
         onClick={() => applyRules.mutate(undefined, { onSuccess: setJobId })}
       >
