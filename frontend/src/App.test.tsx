@@ -47,6 +47,7 @@ describe('App', () => {
           },
         }),
       ),
+      http.get('/api/v1/notifications', () => HttpResponse.json({ data: [] })),
       http.get('/api/v1/dashboard/summary', () =>
         HttpResponse.json({
           data: {
