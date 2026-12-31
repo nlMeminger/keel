@@ -81,7 +81,18 @@ const pages: PageCase[] = [
   {
     route: '/banks',
     heading: 'Banks',
-    states: { ...editMode, ...dialog('Add bank manually') },
+    states: {
+      'every bank open': async (page) => {
+        const closed = page.locator('main button[aria-expanded=false]')
+        for (let left = await closed.count(); left > 0; left--) {
+          await closed.first().click()
+          await expect(closed).toHaveCount(left - 1)
+        }
+        await expect(page.getByRole('link', { name: LONG_NAME }).last()).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Bank details' })).toHaveCount(2)
+      },
+      ...dialog('Add bank manually'),
+    },
   },
   { route: '/banks/:bankId', url: '/banks/bank', heading: /./, states: editMode },
   {

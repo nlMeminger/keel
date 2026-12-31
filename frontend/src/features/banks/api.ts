@@ -74,7 +74,7 @@ export function useCreateLinkToken() {
 
 /** Exchanges Link's public_token for a real bank connection (API_SPEC.md §2) — on success
  * the new Bank (with its initial accounts/holdings already pulled) exists server-side, so
- * this just needs to invalidate the banks list for it to show up. */
+ * this just needs to invalidate the banks and accounts lists for them to show up. */
 export function useExchangeToken() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -83,7 +83,10 @@ export function useExchangeToken() {
         method: 'POST',
         body: JSON.stringify({ public_token: publicToken }),
       }).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['banks'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['banks'] })
+      queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
   })
 }
 
@@ -96,7 +99,7 @@ export function useUnlinkBank() {
 }
 
 /** Triggers a bank sync, polls the returned job via the shared job-polling contract
- * (API_SPEC.md §16), and refreshes the bank list once it completes. Shared between BanksPage's
+ * (API_SPEC.md §16), and refreshes the banks and accounts once it completes. Shared between BanksPage's
  * per-row sync button and BankDetailPage's header sync button so the polling/invalidation logic
  * lives in one place. */
 export function useBankSync(bankId: string) {
@@ -108,6 +111,7 @@ export function useBankSync(bankId: string) {
   useEffect(() => {
     if (job.data?.status === 'succeeded') {
       queryClient.invalidateQueries({ queryKey: ['banks'] })
+      queryClient.invalidateQueries({ queryKey: ['accounts'] })
       setJobId(null)
     }
   }, [job.data?.status, queryClient])
