@@ -1,5 +1,6 @@
 import { NavLink, Text, ThemeIcon } from '@mantine/core'
 import { Link } from 'react-router-dom'
+import { formatCurrency } from '../../lib/format-currency'
 import { ACCOUNT_TYPE_META, type AccountType } from './account-types'
 import type { Account } from './api'
 
@@ -21,7 +22,7 @@ export function AccountLinkRow({ account }: { account: Account }) {
             <Icon size={18} />
           </ThemeIcon>
         }
-        rightSection={<Text fw={600}>{account.balance}</Text>}
+        rightSection={<Text fw={600}>{formatCurrency(account.balance)}</Text>}
         styles={{
           root: { borderRadius: 'var(--mantine-radius-md)' },
           label: { fontWeight: 600, overflowWrap: 'anywhere' },
