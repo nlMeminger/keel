@@ -62,7 +62,8 @@ describe('AssetsPage', () => {
       http.get('/api/v1/assets', () =>
         HttpResponse.json(pageOf([updated ? { ...asset, current_value: '19000.00' } : asset])),
       ),
-      http.patch('/api/v1/assets/as1', () => {
+      http.patch('/api/v1/assets/as1', async ({ request }) => {
+        expect(await request.json()).toEqual({ current_value: '19000' })
         updated = true
         return HttpResponse.json({ data: { ...asset, current_value: '19000.00' } })
       }),
@@ -70,7 +71,7 @@ describe('AssetsPage', () => {
     renderAssetsPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    const input = screen.getByDisplayValue('18000.00')
+    const input = screen.getByDisplayValue('$18,000.00')
     await userEvent.clear(input)
     await userEvent.type(input, '19000')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

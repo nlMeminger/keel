@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
@@ -89,12 +90,11 @@ function CreateTransactionForm() {
               })),
             ]}
           />
-          <TextInput
+          <MoneyInput
+            signed
             label="Amount (positive = inflow, negative = outflow)"
-            type="number"
-            step="0.01"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             required
           />
           <TextInput

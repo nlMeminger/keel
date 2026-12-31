@@ -165,7 +165,10 @@ describe('AccountsPage', () => {
     await screen.findByLabelText('Name')
     expect(screen.queryByText('Credit limit')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Type'), 'credit_card')
-    expect(await screen.findByText('Credit limit')).toBeInTheDocument()
+    await userEvent.type(await screen.findByLabelText('Credit limit'), '5000')
+    expect(screen.getByLabelText('Credit limit')).toHaveValue('$5,000')
+    await userEvent.type(screen.getByLabelText('APR (%)'), '19.99')
+    expect(screen.getByLabelText('APR (%)')).toHaveValue('19.99')
   })
 
   it('groups accounts by type and totals assets, liabilities, and net worth', async () => {

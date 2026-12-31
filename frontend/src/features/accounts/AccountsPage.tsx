@@ -17,6 +17,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { MoneyInput } from '../../components/MoneyInput'
 import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
@@ -127,23 +128,26 @@ function CreateAccountForm() {
             }}
             data={ACCOUNT_TYPES.map((type) => ({ value: type, label: type }))}
           />
-          <TextInput
-            label="Balance"
-            type="number"
-            step="0.01"
-            value={balance}
-            onChange={(e) => setBalance(e.target.value)}
-            required
-          />
-          {DETAIL_FIELDS[accountType].map((field) => (
-            <TextInput
-              key={field.key}
-              label={field.label}
-              value={detail[field.key] ?? ''}
-              onChange={(e) => handleDetailChange(field.key, e.target.value)}
-              required={field.required}
-            />
-          ))}
+          <MoneyInput label="Balance" value={balance} onChange={setBalance} required />
+          {DETAIL_FIELDS[accountType].map((field) =>
+            field.isMoney ? (
+              <MoneyInput
+                key={field.key}
+                label={field.label}
+                value={detail[field.key] ?? ''}
+                onChange={(value) => handleDetailChange(field.key, value)}
+                required={field.required}
+              />
+            ) : (
+              <TextInput
+                key={field.key}
+                label={field.label}
+                value={detail[field.key] ?? ''}
+                onChange={(e) => handleDetailChange(field.key, e.target.value)}
+                required={field.required}
+              />
+            ),
+          )}
           <NativeSelect
             label="Bank"
             value={bankId}
@@ -195,12 +199,7 @@ export function AccountRow({ account }: { account: Account }) {
       {editing ? (
         <Group>
           <TextInput value={name} onChange={(e) => setName(e.target.value)} />
-          <TextInput
-            type="number"
-            step="0.01"
-            value={balance}
-            onChange={(e) => setBalance(e.target.value)}
-          />
+          <MoneyInput value={balance} onChange={setBalance} />
           <Button size="sm" onClick={handleSave} loading={updateAccount.isPending}>
             Save
           </Button>

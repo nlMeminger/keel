@@ -16,6 +16,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconChartPie } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useCategories } from '../categories/api'
+import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { type Budget, useBudgets, useCreateBudget, useDeleteBudget } from './api'
@@ -58,12 +59,10 @@ function CreateBudgetForm() {
               })),
             ]}
           />
-          <TextInput
+          <MoneyInput
             label="Monthly limit"
-            type="number"
-            step="0.01"
             value={amountLimit}
-            onChange={(e) => setAmountLimit(e.target.value)}
+            onChange={setAmountLimit}
             required
           />
           <TextInput

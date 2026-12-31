@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconCalendarRepeat } from '@tabler/icons-react'
 import { useState } from 'react'
+import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR } from '../../lib/semantic-colors'
 import {
@@ -54,12 +55,10 @@ function CreateRecurringForm() {
       <Modal opened={opened} onClose={close} title="Add recurring transaction">
         <Stack component="form" onSubmit={handleSubmit}>
           <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-          <TextInput
+          <MoneyInput
             label="Expected amount"
-            type="number"
-            step="0.01"
             value={amountExpected}
-            onChange={(e) => setAmountExpected(e.target.value)}
+            onChange={setAmountExpected}
             required
           />
           <NativeSelect
@@ -131,12 +130,10 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
           </Button>
         </Group>
         <Group component="form" onSubmit={handleRecordPayment} gap="xs">
-          <TextInput
-            type="number"
-            step="0.01"
+          <MoneyInput
             aria-label={`Payment amount for ${recurring.name}`}
             value={paymentAmount}
-            onChange={(e) => setPaymentAmount(e.target.value)}
+            onChange={setPaymentAmount}
             required
             style={{ flex: 1 }}
           />
