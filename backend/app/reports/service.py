@@ -235,6 +235,6 @@ def investment_holdings(db: DbSession, user: User) -> list[Holding]:
             select(Holding)
             .join(Account, Holding.account_id == Account.id)
             .where(Account.user_id == user.id)
-            .order_by(Holding.created_at)
+            .order_by(Holding.created_at, Holding.symbol, Holding.id)
         )
     )

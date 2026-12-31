@@ -55,7 +55,11 @@ def get_holding(db: DbSession, user: User, account_id: uuid.UUID, holding_id: uu
 
 def list_holdings_stmt(db: DbSession, user: User, account_id: uuid.UUID) -> Select[Holding]:
     account = _get_investment_account(db, user, account_id)
-    return select(Holding).where(Holding.account_id == account.id).order_by(Holding.created_at)
+    return (
+        select(Holding)
+        .where(Holding.account_id == account.id)
+        .order_by(Holding.created_at, Holding.symbol, Holding.id)
+    )
 
 
 def update_holding(
