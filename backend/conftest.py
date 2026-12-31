@@ -112,7 +112,7 @@ def register_and_login(client: TestClient) -> Callable[[str], tuple[str, uuid.UU
             json={"email": email, "password": "correct-password", "name": "Tester"},
         )
         login = client.post(
-            "/api/v1/auth/login", json={"email": email, "password": "correct-password"}
+            "/api/v1/auth/login", json={"identifier": email, "password": "correct-password"}
         )
         data = login.json()["data"]
         return data["access_token"], uuid.UUID(data["user"]["id"])

@@ -58,11 +58,12 @@ export function UsersPage() {
           Failed to load users.
         </Text>
       ) : (
-        <Table.ScrollContainer minWidth={700}>
+        <Table.ScrollContainer minWidth={800}>
           <Table verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Email</Table.Th>
+                <Table.Th>Username</Table.Th>
                 <Table.Th>Name</Table.Th>
                 <Table.Th>Role</Table.Th>
                 <Table.Th>Status</Table.Th>
@@ -78,6 +79,7 @@ export function UsersPage() {
                       {user.email}
                     </Text>
                   </Table.Td>
+                  <Table.Td>{user.username ?? '—'}</Table.Td>
                   <Table.Td>{user.name}</Table.Td>
                   <Table.Td>{user.role}</Table.Td>
                   <Table.Td>

@@ -41,7 +41,7 @@ const pages: PageCase[] = [
     heading: 'Log in',
     states: {
       'failed login': async (page) => {
-        await page.getByLabel('Email').fill('someone@example.com')
+        await page.getByLabel('Email or username').fill('someone@example.com')
         await page.getByLabel('Password', { exact: true }).fill('not-a-password')
         await page.getByRole('button', { name: 'Log in' }).click()
         await expect(page.getByRole('alert')).toBeVisible()
@@ -150,6 +150,17 @@ const pages: PageCase[] = [
           .getByRole('button', { name: /^Notes:/ })
           .first()
           .click(),
+    },
+  },
+  {
+    route: '/settings/profile',
+    heading: 'Profile',
+    states: {
+      'username refused': async (page) => {
+        await page.getByLabel('Username').fill('a-new-username')
+        await page.getByRole('button', { name: 'Save' }).click()
+        await expect(page.getByRole('alert')).toBeVisible()
+      },
     },
   },
   { route: '/settings/sessions', heading: 'Active sessions' },

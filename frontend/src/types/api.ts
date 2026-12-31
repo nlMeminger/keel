@@ -1549,6 +1549,8 @@ export interface components {
        * Format: email
        */
       email: string
+      /** Username */
+      username?: string | null
       /** Name */
       name: string
       /**
@@ -1584,6 +1586,8 @@ export interface components {
       id: string
       /** Email */
       email: string
+      /** Username */
+      username: string | null
       /** Name */
       name: string
       /** Role */
@@ -1614,6 +1618,8 @@ export interface components {
       name?: string | null
       /** Email */
       email?: string | null
+      /** Username */
+      username?: string | null
       /** Timezone */
       timezone?: string | null
       /** Role */
@@ -2368,11 +2374,8 @@ export interface components {
     }
     /** LoginRequest */
     LoginRequest: {
-      /**
-       * Email
-       * Format: email
-       */
-      email: string
+      /** Identifier */
+      identifier: string
       /** Password */
       password: string
     }
@@ -2391,6 +2394,8 @@ export interface components {
     MeUpdateRequest: {
       /** Name */
       name?: string | null
+      /** Username */
+      username?: string | null
       /** Timezone */
       timezone?: string | null
       /** Dashboard Layout */
@@ -2752,6 +2757,8 @@ export interface components {
        * Format: email
        */
       email: string
+      /** Username */
+      username?: string | null
       /** Password */
       password: string
       /** Name */
@@ -2959,6 +2966,8 @@ export interface components {
       id: string
       /** Email */
       email: string
+      /** Username */
+      username: string | null
       /** Name */
       name: string
       /** Timezone */

@@ -6,7 +6,12 @@ import type { SessionSummary, User } from './types'
 
 export function useRegister() {
   return useMutation({
-    mutationFn: (input: { email: string; password: string; name: string }) =>
+    mutationFn: (input: {
+      email: string
+      password: string
+      name: string
+      username: string | null
+    }) =>
       apiFetch<{ data: User }>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(input),
@@ -18,7 +23,7 @@ export function useRegister() {
 export function useLogin() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { email: string; password: string }) =>
+    mutationFn: (input: { identifier: string; password: string }) =>
       apiFetch<{ data: { access_token: string; user: User } }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(input),
@@ -52,8 +57,12 @@ export function useMe() {
 export function useUpdateMe() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name?: string; timezone?: string; dashboard_layout?: TileConfig[] }) =>
-      apiFetch<{ data: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(input) }),
+    mutationFn: (input: {
+      name?: string
+      username?: string
+      timezone?: string
+      dashboard_layout?: TileConfig[]
+    }) => apiFetch<{ data: User }>('/auth/me', { method: 'PATCH', body: JSON.stringify(input) }),
     onSuccess: (result) => queryClient.setQueryData(['me'], result.data),
   })
 }

@@ -17,6 +17,9 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(unique=True, index=True)
+    # Optional second way to log in. Always stored in the form app.auth.schemas.Username
+    # produces (lowercase, never containing "@"), which is what makes it case-insensitive.
+    username: Mapped[str | None] = mapped_column(unique=True, index=True, default=None)
     password_hash: Mapped[str]
     name: Mapped[str]
     timezone: Mapped[str] = mapped_column(default="UTC", server_default="UTC")

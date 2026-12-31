@@ -83,7 +83,7 @@ Mapping Plaid's own (`type`, `subtype`) onto this app's fixed `account_type` set
 
 `Notification`: `type` (free-form string; threshold/milestone notifications use `{budget_threshold,goal_milestone}_{90,100}`-style type values so their own write path can dedup against a prior notification of the same type for the same `related_id`), `title`, `body`, `related_type`/`related_id` (nullable — points back at whatever triggered it, e.g. a `Bank` needing reauth), `read_at` (nullable timestamp, not a boolean — gives "when," not just "whether").
 
-`User` has: `role` (`user` | `admin`); `status` (`active` | `suspended`); `plaid_enabled` (default `true`); `plaid_monthly_call_limit` (default `null` — unlimited); `must_change_password` (set by an admin-initiated password reset). Defaults always favor unrestricted access; admins opt a specific user *into* a restriction, never the other way around. See [API_SPEC.md §18](API_SPEC.md#18-admin).
+`User` has: `email` (required) and `username` (optional), both unique and either usable to log in ([API_SPEC.md §1](API_SPEC.md#1-auth)); `role` (`user` | `admin`); `status` (`active` | `suspended`); `plaid_enabled` (default `true`); `plaid_monthly_call_limit` (default `null` — unlimited); `must_change_password` (set by an admin-initiated password reset). Defaults always favor unrestricted access; admins opt a specific user *into* a restriction, never the other way around. See [API_SPEC.md §18](API_SPEC.md#18-admin).
 
 `ApiToken` entity for admin-issued external API tokens: `id`, `user_id` (whose data the token acts as), `label`, `scopes` (`["read"]` or `["read","write"]`), `token_hash` (never the raw secret — shown once at creation, like a password), `created_by_admin_id`, `created_at`, `last_used_at`, `expires_at`, `revoked_at`.
 
@@ -100,7 +100,7 @@ Mapping Plaid's own (`type`, `subtype`) onto this app's fixed `account_type` set
 - Plaid webhook endpoint verifies the `Plaid-Verification` JWT before processing anything.
 - No secrets (DB creds, JWT secrets, Plaid tokens) in git, ever — `.env`/config gitignored from commit 1, example file uses obvious placeholders.
 - No access tokens or secrets in logs (mask to last 4-5 chars).
-- Rate limiting on login/register/refresh — starting point: 5 login attempts / 15 min per IP+username, 10 registrations / hour per IP, 30 refreshes / hour per user. Tune based on real usage, these aren't load-tested numbers.
+- Rate limiting on login/register/refresh — starting point: 5 login attempts / 15 min per IP+user (email and username share the allowance), 10 registrations / hour per IP, 30 refreshes / hour per user. Tune based on real usage, these aren't load-tested numbers.
 - Cookie flags: `Secure`, `HttpOnly`, `SameSite=Lax` on the refresh cookie once served over HTTPS.
 - Locked-down CORS (specific origins, not wide open).
 - Admin (`role=admin`) is a separate trust boundary from ownership-based access: `/admin/*` routes never serve infra secrets (DB password, Plaid secret, JWT signing key) over the API, log every admin write to an audit trail, and block demoting/deleting the last remaining admin.

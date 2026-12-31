@@ -1,8 +1,15 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 # Keep in sync with frontend/src/lib/dashboard-layout.ts's DASHBOARD_TILE_IDS — duplicated by
 # convention, same as ACCOUNT_TYPES/account-types.ts (SPEC.md §5).
@@ -18,15 +25,29 @@ DASHBOARD_TILE_IDS = frozenset(
     }
 )
 
+# A valid username, trimmed and lowercased: 3 to 30 letters, numbers, ".", "_" or "-", starting
+# with a letter or number. The pattern allows capitals because pydantic checks it before
+# lowercasing. "@" stays disallowed so a username can never be mistaken for an email at login.
+# Keep in sync with frontend/src/features/auth/UsernameInput.tsx.
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$"
+    ),
+]
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr
+    username: Username | None = None
     password: str = Field(min_length=8)
     name: str = Field(min_length=1)
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # An email or a username. Not format-checked here, so that a malformed one gets the same
+    # 401 as an unknown one instead of a validation error.
+    identifier: Annotated[str, StringConstraints(strip_whitespace=True, max_length=320)]
     password: str
 
 
@@ -49,6 +70,7 @@ class ChangePasswordRequest(BaseModel):
 
 class MeUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1)
+    username: Username | None = None
     timezone: str | None = None
     dashboard_layout: list[DashboardTileConfig] | None = None
 
@@ -66,6 +88,7 @@ class UserPublic(BaseModel):
 
     id: uuid.UUID
     email: str
+    username: str | None
     name: str
     timezone: str
     role: str

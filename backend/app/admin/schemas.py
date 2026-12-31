@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.admin.models import AdminAuditLog
+from app.auth.schemas import Username
 from app.jobs.models import Job
 from app.sync.schemas import JobProgress
 
@@ -20,6 +21,7 @@ class AdminUserPublic(BaseModel):
 
     id: uuid.UUID
     email: str
+    username: str | None
     name: str
     role: str
     status: str
@@ -34,6 +36,7 @@ class AdminUserPublic(BaseModel):
 
 class AdminUserCreateRequest(BaseModel):
     email: EmailStr
+    username: Username | None = None
     name: str = Field(min_length=1)
     role: UserRole = "user"
     password: str | None = Field(default=None, min_length=8)
@@ -47,6 +50,7 @@ class AdminUserCreateResponseData(BaseModel):
 class AdminUserUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1)
     email: EmailStr | None = None
+    username: Username | None = None
     timezone: str | None = None
     role: UserRole | None = None
     status: UserStatus | None = None

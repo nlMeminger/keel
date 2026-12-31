@@ -21,6 +21,7 @@ function renderPage(userId = 'u1') {
 const user = {
   id: 'u1',
   email: 'target@example.com',
+  username: null,
   name: 'Target User',
   role: 'user',
   status: 'active',
@@ -89,5 +90,37 @@ describe('UserDetailPage', () => {
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Delete user' }))
     expect(await screen.findByText('Users list')).toBeInTheDocument()
+  })
+
+  it('sets a username', async () => {
+    let username: string | null = null
+    server.use(
+      http.get('/api/v1/admin/users/u1', () => HttpResponse.json({ data: { ...user, username } })),
+      http.patch('/api/v1/admin/users/u1', async ({ request }) => {
+        username = ((await request.json()) as { username: string }).username
+        return HttpResponse.json({ data: { ...user, username } })
+      }),
+    )
+    renderPage()
+    expect(await screen.findByText('not set')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Username'), 'target')
+    await userEvent.click(screen.getByRole('button', { name: 'Save username' }))
+    expect(await screen.findByText('target')).toBeInTheDocument()
+  })
+
+  it('shows an error when the username is taken', async () => {
+    server.use(
+      http.get('/api/v1/admin/users/u1', () => HttpResponse.json({ data: user })),
+      http.patch('/api/v1/admin/users/u1', () =>
+        HttpResponse.json(
+          { error: { code: 'username_taken', message: 'This username is already taken.' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderPage()
+    await userEvent.type(await screen.findByLabelText('Username'), 'taken')
+    await userEvent.click(screen.getByRole('button', { name: 'Save username' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('already taken')
   })
 })

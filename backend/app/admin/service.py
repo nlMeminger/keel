@@ -14,7 +14,7 @@ from app.admin.schemas import (
     PlaidStatsGroupBy,
 )
 from app.auth.models import User
-from app.auth.service import revoke_other_sessions
+from app.auth.service import commit_user, revoke_other_sessions
 from app.banks import service as banks_service
 from app.banks.models import Bank, PlaidAPICall, PlaidItem
 from app.banks.service import remove_plaid_item
@@ -59,6 +59,7 @@ def to_public(db: DbSession, user: User) -> AdminUserPublic:
     return AdminUserPublic(
         id=user.id,
         email=user.email,
+        username=user.username,
         name=user.name,
         role=user.role,
         status=user.status,
@@ -73,7 +74,7 @@ def to_public(db: DbSession, user: User) -> AdminUserPublic:
 
 
 def create_user(
-    db: DbSession, email: str, name: str, role: str, password: str | None
+    db: DbSession, email: str, name: str, role: str, password: str | None, username: str | None
 ) -> tuple[User, str]:
     """POST /admin/users (API_SPEC.md §18) — provisions an account directly, bypassing
     self-registration. Initial password follows the same shape as reset_password below:
@@ -84,13 +85,14 @@ def create_user(
     initial_password = password or generate_opaque_token()
     user = User(
         email=email,
+        username=username,
         name=name,
         role=role,
         password_hash=hash_password(initial_password),
         must_change_password=True,
     )
     db.add(user)
-    db.commit()
+    commit_user(db)
     db.refresh(user)
     return user, initial_password
 
@@ -109,6 +111,7 @@ def update_user(
     timezone: str | None,
     role: str | None,
     status: str | None,
+    username: str | None,
 ) -> User:
     if role is not None and role != user.role:
         _reject_if_last_admin(db, user, "demote")
@@ -124,13 +127,15 @@ def update_user(
         user.name = name
     if email is not None:
         user.email = email
+    if username is not None:
+        user.username = username
     if timezone is not None:
         user.timezone = timezone
     if role is not None:
         user.role = role
     if status is not None:
         user.status = status
-    db.commit()
+    commit_user(db)
     db.refresh(user)
     return user
 

@@ -55,6 +55,10 @@ describe('AppLayout header', () => {
       'href',
       '/settings/sessions',
     )
+    expect(screen.getByRole('menuitem', { name: 'Profile', hidden: true })).toHaveAttribute(
+      'href',
+      '/settings/profile',
+    )
     expect(screen.getByRole('menuitem', { name: 'Change password', hidden: true })).toHaveAttribute(
       'href',
       '/settings/password',

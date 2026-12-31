@@ -18,6 +18,7 @@ import {
   IconLogout,
   IconMoon,
   IconSun,
+  IconUser,
 } from '@tabler/icons-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { useLogout, useMe } from '../features/auth/api'
@@ -81,6 +82,14 @@ export function AppLayout() {
               </Menu.Target>
               <Menu.Dropdown>
                 {user && <Menu.Label>{user.name}</Menu.Label>}
+                <Menu.Item
+                  component={Link}
+                  to="/settings/profile"
+                  leftSection={<IconUser size={16} />}
+                  onClick={close}
+                >
+                  Profile
+                </Menu.Item>
                 <Menu.Item
                   component={Link}
                   to="/settings/sessions"
