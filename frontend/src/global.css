@@ -1,0 +1,22 @@
+/* App-wide rules that sit on top of Mantine's own stylesheet. */
+
+/* Bank descriptions, emails and ids can be one long run with nowhere to break. Let them break
+   anywhere rather than push a page wider than the screen. */
+body {
+  overflow-wrap: anywhere;
+}
+
+/* `anywhere` also lets a table squeeze a column down to one character. Tables scroll inside
+   their own container instead, so keep whole words and amounts on one line there. */
+table {
+  overflow-wrap: break-word;
+}
+
+/* iOS Safari zooms the page in, and leaves it zoomed, when a field with text under 16px gets
+   focus. Mantine's default is 14px, so raise it on touch screens only. */
+@media (pointer: coarse) {
+  .mantine-Input-input,
+  .mantine-PasswordInput-innerInput {
+    font-size: 16px;
+  }
+}
