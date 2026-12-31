@@ -1,4 +1,4 @@
-import { NavLink, Stack, useMatches } from '@mantine/core'
+import { NavLink, Stack } from '@mantine/core'
 import {
   IconArrowsLeftRight,
   IconChecklist,
@@ -86,25 +86,19 @@ interface MainNavProps {
   onNavigate: () => void
 }
 
-/** The main menu: top-level pages, and groups that expand in place to show theirs. */
+/** The main menu: top-level pages, and groups that expand in place to show theirs. Only one group
+ * is open at a time, to keep the list short. */
 export function MainNav({ isAdmin, onNavigate }: MainNavProps) {
   const { pathname } = useLocation()
-  // The menu is behind the burger button below this breakpoint, where space is short.
-  const isPhone = useMatches({ base: true, sm: false })
   const currentGroup = findGroup(pathname)
-  const [openGroups, setOpenGroups] = useState(currentGroup ? [currentGroup] : [])
+  const [openGroup, setOpenGroup] = useState(currentGroup)
   const [lastGroup, setLastGroup] = useState(currentGroup)
-
-  /** Opens a group. On a phone the others close, to keep the list short. */
-  function openGroup(label: string) {
-    setOpenGroups((open) => (isPhone ? [label] : [...open, label]))
-  }
 
   // Moving to a page in another group, by any link, opens that group. This only runs on the
   // move itself, so the user can still collapse the group they are in.
   if (currentGroup !== lastGroup) {
     setLastGroup(currentGroup)
-    if (currentGroup && !openGroups.includes(currentGroup)) openGroup(currentGroup)
+    if (currentGroup) setOpenGroup(currentGroup)
   }
 
   function renderPage(page: NavPage, icon?: React.ReactNode) {
@@ -131,7 +125,7 @@ export function MainNav({ isAdmin, onNavigate }: MainNavProps) {
         if (entry.adminOnly && !isAdmin) return null
 
         const { label } = entry
-        const opened = openGroups.includes(label)
+        const opened = openGroup === label
         return (
           // Mantine draws this as an <a>, which needs an href to take keyboard focus and the
           // button role because it goes nowhere: clicking it only expands the group.
@@ -147,11 +141,7 @@ export function MainNav({ isAdmin, onNavigate }: MainNavProps) {
             // While open, the current page inside is highlighted instead.
             active={!opened && label === currentGroup}
             opened={opened}
-            onChange={(open) =>
-              open
-                ? openGroup(label)
-                : setOpenGroups((groups) => groups.filter((group) => group !== label))
-            }
+            onChange={(open) => setOpenGroup(open ? label : undefined)}
           >
             {entry.pages.map((page) => renderPage(page))}
           </NavLink>
