@@ -12,7 +12,7 @@ from plaid.model.accounts_get_request import AccountsGetRequest
 from plaid.model.investments_holdings_get_request import InvestmentsHoldingsGetRequest
 from plaid.model.item_get_request import ItemGetRequest
 from plaid.model.item_remove_request import ItemRemoveRequest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.accounts.models import Account
@@ -251,8 +251,11 @@ def _pull_holdings(
     access_token: str,
     investment_accounts: dict[str | None, Account],
 ) -> None:
-    """Populates `Holding` rows (source='plaid', read-only — see app.holdings.service's
-    403-on-Plaid-sourced checks) for every investment account just pulled above."""
+    """Replaces the `Holding` rows Plaid is the source of (source='plaid', read-only — see
+    app.holdings.service's 403-on-Plaid-sourced checks) for every investment account just
+    pulled above. Each Plaid response is the complete current set of positions, so anything
+    stored that isn't in it has been sold. Manual holdings are never touched, and neither is
+    an account the response doesn't mention."""
     response = call_plaid(
         db,
         user.id,
@@ -262,49 +265,67 @@ def _pull_holdings(
         ),
     )
 
+    refreshed_accounts = {
+        plaid_account.account_id: investment_accounts[plaid_account.account_id]
+        for plaid_account in response.accounts
+        if plaid_account.account_id in investment_accounts
+    }
     securities = {security.security_id: security for security in response.securities}
+    # Plaid can split one security into several entries for the same account (e.g. by vesting
+    # schedule), so they're added up into a single holding per account and security.
+    holdings: dict[tuple[uuid.UUID, str], Holding] = {}
     for plaid_holding in response.holdings:
-        account = investment_accounts.get(plaid_holding.account_id)
+        account = refreshed_accounts.get(plaid_holding.account_id)
         if account is None:
             continue
-        security = securities.get(plaid_holding.security_id)
-        symbol = plaid_holding.security_id
-        name = plaid_holding.security_id
-        if security is not None:
-            symbol = security.ticker_symbol or security.security_id
-            name = security.name or symbol
-
+        quantity = Decimal(str(plaid_holding.quantity))
         cost_basis = (
             Decimal(str(plaid_holding.cost_basis))
             if plaid_holding.cost_basis is not None
             else Decimal("0")
         )
         current_value = Decimal(str(plaid_holding.institution_value))
-        quantity = Decimal(str(plaid_holding.quantity))
 
-        existing_holding = db.scalar(
-            select(Holding).where(
-                Holding.account_id == account.id,
-                Holding.security_id == plaid_holding.security_id,
-            )
+        key = (account.id, plaid_holding.security_id)
+        holding = holdings.get(key)
+        if holding is not None:
+            holding.quantity += quantity
+            holding.cost_basis += cost_basis
+            holding.current_value = (holding.current_value or Decimal("0")) + current_value
+            continue
+
+        security = securities.get(plaid_holding.security_id)
+        symbol = plaid_holding.security_id
+        name = plaid_holding.security_id
+        if security is not None:
+            symbol = security.ticker_symbol or security.security_id
+            name = security.name or symbol
+        holdings[key] = Holding(
+            account_id=account.id,
+            security_id=plaid_holding.security_id,
+            symbol=symbol,
+            name=name,
+            quantity=quantity,
+            cost_basis=cost_basis,
+            current_value=current_value,
+            source="plaid",
         )
-        if existing_holding is not None:
-            existing_holding.quantity = quantity
-            existing_holding.cost_basis = cost_basis
-            existing_holding.current_value = current_value
-        else:
-            db.add(
-                Holding(
-                    account_id=account.id,
-                    security_id=plaid_holding.security_id,
-                    symbol=symbol,
-                    name=name,
-                    quantity=quantity,
-                    cost_basis=cost_basis,
-                    current_value=current_value,
-                    source="plaid",
-                )
-            )
+
+    refreshed_account_ids = [account.id for account in refreshed_accounts.values()]
+    # Locks the accounts until commit, so two syncs of the same bank running at once can't
+    # both insert a full set of holdings.
+    db.execute(
+        select(Account.id)
+        .where(Account.id.in_(refreshed_account_ids))
+        .order_by(Account.id)
+        .with_for_update()
+    )
+    db.execute(
+        delete(Holding).where(
+            Holding.account_id.in_(refreshed_account_ids), Holding.source == "plaid"
+        )
+    )
+    db.add_all(holdings.values())
     db.commit()
 
 
