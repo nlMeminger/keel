@@ -208,7 +208,7 @@ export function AccountRow({ account }: { account: Account }) {
           </Button>
         </Group>
       ) : (
-        <Group justify="space-between" wrap="nowrap">
+        <Group justify="space-between">
           <Group gap="sm" wrap="nowrap">
             <ThemeIcon variant="light" color={meta.color} size="lg" radius="md">
               <Icon size={18} />
@@ -229,7 +229,7 @@ export function AccountRow({ account }: { account: Account }) {
               </Text>
             </div>
           </Group>
-          <Group gap="md" wrap="nowrap">
+          <Group gap="md">
             <Text fw={600}>{account.balance}</Text>
             <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
               Edit
