@@ -36,8 +36,9 @@ export function computeRefetchInterval(
   return elapsedMs > BACKOFF_AFTER_MS ? SLOW_INTERVAL_MS : FAST_INTERVAL_MS
 }
 
-/** Polls a job-returning action's status until it reaches a terminal state. Pass the job id
- * returned by whichever action triggered it; pass null when there's nothing to poll. */
+/** Polls a job-returning action's status until it reaches a terminal state, or until the status
+ * request itself fails (`isError`). Pass the job id returned by whichever action triggered it;
+ * pass null when there's nothing to poll. */
 export function useJobPolling(jobId: string | null) {
   const startedAtRef = useRef<number | null>(null)
 
@@ -50,6 +51,7 @@ export function useJobPolling(jobId: string | null) {
     queryFn: () => apiFetch<{ data: JobStatus }>(`/sync/jobs/${jobId}`).then((r) => r.data),
     enabled: jobId !== null,
     refetchInterval: (query) => {
+      if (query.state.status === 'error') return false
       const elapsed = Date.now() - (startedAtRef.current ?? Date.now())
       return computeRefetchInterval(elapsed, query.state.data?.status)
     },

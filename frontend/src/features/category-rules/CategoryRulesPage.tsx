@@ -160,7 +160,7 @@ function RuleRow({ rule, categoryName }: { rule: CategoryRule; categoryName: str
 function ApplyRulesSection() {
   const applyRules = useApplyCategoryRules()
   const [jobId, setJobId] = useState<string | null>(null)
-  const { data: job } = useJobPolling(jobId)
+  const { data: job, isError: isJobError } = useJobPolling(jobId)
 
   return (
     <Group>
@@ -173,8 +173,12 @@ function ApplyRulesSection() {
       </Button>
       {job?.status === 'succeeded' && <Text c={POSITIVE_COLOR}>Done — transactions updated.</Text>}
       {job?.status === 'failed' && <Text c="red">Failed: {job.error}</Text>}
-      {(job?.status === 'pending' || job?.status === 'running') && (
-        <Text c="dimmed">Applying…</Text>
+      {isJobError ? (
+        <Text c="red">Could not check whether the rules were applied.</Text>
+      ) : (
+        (job?.status === 'pending' || job?.status === 'running') && (
+          <Text c="dimmed">Applying…</Text>
+        )
       )}
     </Group>
   )

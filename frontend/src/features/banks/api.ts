@@ -9,6 +9,7 @@ import type { components } from '../../types/api'
 export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
 export type Bank = components['schemas']['BankPublic']
 export type BankCreateInput = components['schemas']['BankCreateRequest']
+type BankSyncResponse = components['schemas']['BankSyncResponse']
 
 // `health` is a free-form string server-side (SPEC.md §5), not a real enum — this is just
 // the fixed set the backend actually writes, for indexing the color/label maps below.
@@ -55,8 +56,8 @@ export function useBank(bankId: string) {
 export function useSyncBank() {
   return useMutation({
     mutationFn: (bankId: string) =>
-      apiFetch<{ data: { id: string } }>(`/banks/${bankId}/sync`, { method: 'POST' }).then(
-        (r) => r.data,
+      apiFetch<{ data: BankSyncResponse }>(`/banks/${bankId}/sync`, { method: 'POST' }).then(
+        (r) => r.data.job_id,
       ),
   })
 }
@@ -99,9 +100,10 @@ export function useUnlinkBank() {
 }
 
 /** Triggers a bank sync, polls the returned job via the shared job-polling contract
- * (API_SPEC.md §16), and refreshes the banks and accounts once it completes. Shared between BanksPage's
- * per-row sync button and BankDetailPage's header sync button so the polling/invalidation logic
- * lives in one place. */
+ * (API_SPEC.md §16), and refreshes the banks and accounts once it completes. `syncError` covers all
+ * three ways it can fail: the sync never starts, the job fails, or the job can't be checked. Shared
+ * between BanksPage's per-row sync button and BankDetailPage's header sync button so the
+ * polling/invalidation logic lives in one place. */
 export function useBankSync(bankId: string) {
   const queryClient = useQueryClient()
   const syncBank = useSyncBank()
@@ -113,15 +115,33 @@ export function useBankSync(bankId: string) {
       queryClient.invalidateQueries({ queryKey: ['banks'] })
       queryClient.invalidateQueries({ queryKey: ['accounts'] })
       setJobId(null)
+    } else if (job.data?.status === 'failed') {
+      // A failed sync can change the bank's health, e.g. to "Needs reauth".
+      queryClient.invalidateQueries({ queryKey: ['banks'] })
     }
   }, [job.data?.status, queryClient])
 
   const isPolling =
-    jobId !== null && job.data?.status !== 'succeeded' && job.data?.status !== 'failed'
+    jobId !== null &&
+    !job.isError &&
+    job.data?.status !== 'succeeded' &&
+    job.data?.status !== 'failed'
+
+  let syncError: string | null = null
+  if (syncBank.isError) {
+    syncError = `Sync could not start: ${syncBank.error.message}`
+  } else if (job.data?.status === 'failed') {
+    syncError = job.data.error ?? 'Sync failed.'
+  } else if (job.isError) {
+    syncError = 'Could not check on the sync. It may still finish in the background.'
+  }
 
   return {
-    sync: () => syncBank.mutate(bankId, { onSuccess: (data) => setJobId(data.id) }),
+    sync: () => {
+      setJobId(null) // drops the last sync's error while this one runs
+      syncBank.mutate(bankId, { onSuccess: setJobId })
+    },
     isSyncing: syncBank.isPending || isPolling,
-    syncError: job.data?.status === 'failed' ? (job.data.error ?? 'Sync failed.') : null,
+    syncError,
   }
 }
