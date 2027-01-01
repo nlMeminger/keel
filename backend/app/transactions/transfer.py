@@ -36,7 +36,9 @@ def _business_day_window_dates(
 def detect_transfer_candidates(db: DbSession, new_txn: Transaction) -> None:
     """Inline on POST /transactions (API_SPEC.md §5) — one bounded, indexed query against
     the user's OTHER accounts. Scoped by new_txn.user_id, so a different user's accounts
-    are never candidates even when amount/date coincidentally match."""
+    are never candidates even when amount/date coincidentally match. Doesn't commit — the
+    caller saves the suggestion together with the write that led to it."""
+    db.flush()  # the query below must see the caller's unsaved changes
     window_dates = _business_day_window_dates(new_txn.date)
     candidates = db.scalars(
         select(Transaction).where(
@@ -59,7 +61,71 @@ def detect_transfer_candidates(db: DbSession, new_txn: Transaction) -> None:
     new_txn.transfer_status = "suggested"
     best.paired_transaction_id = new_txn.id
     best.transfer_status = "suggested"
-    db.commit()
+    # Only matters for a confirmed transfer whose other side disappeared: it's a suggestion
+    # again, so it counts in reports until the user confirms it.
+    _clear_confirmation(db, new_txn)
+    db.flush()
+
+
+def _clear_confirmation(db: DbSession, txn: Transaction) -> None:
+    """Takes back what confirm_transfer set on one side, including the Transfer category."""
+    if not txn.is_transfer:
+        return
+    txn.is_transfer = False
+    if txn.category_id == _transfer_category_id(db):
+        txn.category_id = None
+
+
+def unpair(db: DbSession, txn: Transaction) -> Transaction | None:
+    """Undoes a suggested or confirmed pairing on both sides, for when the two no longer belong
+    together. Returns the other side, or None if there was no pairing. Doesn't commit."""
+    if txn.paired_transaction_id is None:
+        return None
+    paired = db.get(Transaction, txn.paired_transaction_id)
+    assert paired is not None  # the FK clears paired_transaction_id when the other side goes
+    for side in (txn, paired):
+        side.paired_transaction_id = None
+        side.transfer_status = "none"
+        _clear_confirmation(db, side)
+    return paired
+
+
+def recheck_pairing(db: DbSession, txn: Transaction) -> None:
+    """After a sync changed `txn`: keeps its pairing if the amounts still cancel out, otherwise
+    undoes it and looks for a new match for each side. Doesn't commit."""
+    db.flush()
+    paired = None
+    if txn.paired_transaction_id is not None:
+        paired = db.get(Transaction, txn.paired_transaction_id)
+        assert paired is not None  # as in unpair
+        if txn.amount == -paired.amount:
+            return
+        unpair(db, txn)
+    for side in (txn, paired):
+        # Checked per side: the second may have been matched while handling the first.
+        if side is not None and side.transfer_status == "none":
+            detect_transfer_candidates(db, side)
+
+
+def repair_orphaned_pairs(db: DbSession, user_id: uuid.UUID) -> None:
+    """Fixes transactions still marked suggested/confirmed after the other side was deleted
+    (the FK clears the link but not the status). A suggestion is reset; either kind is then
+    matched again if its other side came back as a new transaction. A confirmed one without a
+    match is left alone, so it stays out of spending as the user asked. Doesn't commit."""
+    db.flush()
+    orphans = db.scalars(
+        select(Transaction).where(
+            Transaction.user_id == user_id,
+            Transaction.transfer_status.in_(("suggested", "confirmed")),
+            Transaction.paired_transaction_id.is_(None),
+        )
+    ).all()
+    for orphan in orphans:
+        if orphan.transfer_status == "suggested":
+            orphan.transfer_status = "none"
+    for orphan in orphans:
+        if orphan.paired_transaction_id is None:  # not matched to an earlier orphan
+            detect_transfer_candidates(db, orphan)
 
 
 def _transfer_category_id(db: DbSession) -> uuid.UUID:

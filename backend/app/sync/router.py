@@ -39,7 +39,8 @@ def trigger_transaction_sync(
     user: User = Depends(get_current_user),
 ) -> dict[str, SyncTriggerResponse]:
     if body.bank_id is not None:
-        banks_service.get_bank(db, user, body.bank_id)  # 404s before enqueueing anything
+        # 404s (or 400s for a manual bank) before enqueueing anything
+        banks_service.get_bank_with_item(db, user, body.bank_id)
     ensure_plaid_enabled(db, user)
     job = create_job(db, "transaction_sync", owner_id=user.id)
     sync_transactions_task.delay(
@@ -57,7 +58,8 @@ def trigger_balance_sync(
     user: User = Depends(get_current_user),
 ) -> dict[str, SyncTriggerResponse]:
     if body.bank_id is not None:
-        banks_service.get_bank(db, user, body.bank_id)  # 404s before enqueueing anything
+        # 404s (or 400s for a manual bank) before enqueueing anything
+        banks_service.get_bank_with_item(db, user, body.bank_id)
     ensure_plaid_enabled(db, user)
     job = create_job(db, "balance_sync", owner_id=user.id)
     sync_balances_task.delay(str(job.id), str(user.id), str(body.bank_id) if body.bank_id else None)

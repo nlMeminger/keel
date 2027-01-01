@@ -9,8 +9,8 @@ def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _today_in_current_month(day: int = 5) -> str:
-    return date.today().replace(day=min(day, 28)).isoformat()
+def _first_of_current_month() -> str:
+    return date.today().replace(day=1).isoformat()
 
 
 def test_summary_matches_independently_computed_values(
@@ -36,7 +36,7 @@ def test_summary_matches_independently_computed_values(
     )
     client.post(
         "/api/v1/budgets",
-        json={"amount_limit": "500.00", "start_date": _today_in_current_month(1)},
+        json={"amount_limit": "500.00", "start_date": _first_of_current_month()},
         headers=headers,
     )
     income = client.post(
@@ -45,7 +45,7 @@ def test_summary_matches_independently_computed_values(
             "account_id": checking_id,
             "amount": "300.00",
             "description": "Paycheck",
-            "date": _today_in_current_month(2),
+            "date": _first_of_current_month(),
         },
         headers=headers,
     ).json()["data"]
@@ -55,7 +55,7 @@ def test_summary_matches_independently_computed_values(
             "account_id": checking_id,
             "amount": "-50.00",
             "description": "Groceries",
-            "date": _today_in_current_month(3),
+            "date": _first_of_current_month(),
         },
         headers=headers,
     ).json()["data"]

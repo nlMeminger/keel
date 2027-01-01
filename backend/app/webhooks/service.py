@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.banks import service as banks_service
 from app.banks.models import Bank, PlaidItem
 from app.jobs.service import create_job
 from app.sync.tasks import full_bank_sync_task
@@ -52,16 +53,15 @@ def handle_webhook(db: DbSession, payload: dict[str, Any]) -> dict[str, str]:
         if webhook_code == "ERROR":
             error = payload.get("error")
             error_code = error.get("error_code") if isinstance(error, dict) else None
-            bank.health = "needs_reauth" if error_code == "ITEM_LOGIN_REQUIRED" else "error"
-            db.commit()
+            banks_service.set_bank_health(
+                db, bank.id, "needs_reauth" if error_code == "ITEM_LOGIN_REQUIRED" else "error"
+            )
             return {"status": "health_updated", "health": bank.health}
         if webhook_code in _NEEDS_REAUTH_CODES:
-            bank.health = "needs_reauth"
-            db.commit()
+            banks_service.set_bank_health(db, bank.id, "needs_reauth")
             return {"status": "health_updated", "health": bank.health}
         if webhook_code == "LOGIN_REPAIRED":
-            bank.health = "healthy"
-            db.commit()
+            banks_service.set_bank_health(db, bank.id, "healthy")
             return {"status": "health_updated", "health": bank.health}
 
     return {"status": "ignored", "reason": "unhandled webhook_type/code"}

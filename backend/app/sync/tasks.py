@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 import app.database as database
 from app.auth.models import User
@@ -16,7 +17,7 @@ def sync_transactions_task(job_id: str, user_id: str, bank_id: str | None) -> No
     (not a plain `from...import`) so tests running this synchronously under Celery's eager
     mode, with that attribute patched to the test database, route correctly."""
 
-    def _run() -> dict[str, int]:
+    def _run() -> dict[str, Any]:
         db = database.SessionLocal()
         try:
             user = db.get(User, uuid.UUID(user_id))
@@ -35,7 +36,7 @@ def sync_balances_task(job_id: str, user_id: str, bank_id: str | None) -> None:
     """Celery body for the `balance_sync` job (API_SPEC.md §16) — refreshes account balances
     and investment holdings (banks_service.pull_accounts_and_holdings), not transactions."""
 
-    def _run() -> dict[str, int]:
+    def _run() -> dict[str, Any]:
         db = database.SessionLocal()
         try:
             user = db.get(User, uuid.UUID(user_id))
@@ -54,7 +55,7 @@ def full_bank_sync_task(job_id: str, user_id: str, bank_id: str) -> None:
     just one that also refreshes balances/holdings first since it's the one button a user
     has for "sync this bank now."""
 
-    def _run() -> dict[str, int]:
+    def _run() -> dict[str, Any]:
         db = database.SessionLocal()
         try:
             user = db.get(User, uuid.UUID(user_id))
@@ -83,7 +84,7 @@ def scheduled_sync_transactions_task(job_id: str | None = None) -> None:
     finally:
         db.close()
 
-    def _run() -> dict[str, int]:
+    def _run() -> dict[str, Any]:
         db = database.SessionLocal()
         try:
             return service.sync_all_banks_transactions(db)
@@ -107,7 +108,7 @@ def scheduled_sync_balances_task(job_id: str | None = None) -> None:
     finally:
         db.close()
 
-    def _run() -> dict[str, int]:
+    def _run() -> dict[str, Any]:
         db = database.SessionLocal()
         try:
             return service.sync_all_banks_balances(db)

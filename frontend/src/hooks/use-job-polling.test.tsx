@@ -39,8 +39,8 @@ function job(overrides: Partial<JobStatus>): JobStatus {
 }
 
 function JobStatusHarness({ jobId }: { jobId: string }) {
-  const { data } = useJobPolling(jobId)
-  return <p>status: {data?.status ?? 'loading'}</p>
+  const { data, isError } = useJobPolling(jobId)
+  return <p>status: {isError ? 'unreachable' : (data?.status ?? 'loading')}</p>
 }
 
 function renderHarness(jobId: string) {
@@ -73,5 +73,24 @@ describe('useJobPolling', () => {
     const countAtTerminal = callCount
     await new Promise((resolve) => setTimeout(resolve, 2_500))
     expect(callCount).toBe(countAtTerminal)
+  }, 8_000)
+  it('stops polling and reports an error when a later status request fails', async () => {
+    let callCount = 0
+    server.use(
+      http.get('/api/v1/sync/jobs/job-1', () => {
+        callCount += 1
+        return callCount < 2
+          ? HttpResponse.json({ data: job({ status: 'running' }) })
+          : new HttpResponse(null, { status: 500 })
+      }),
+    )
+
+    renderHarness('job-1')
+
+    await waitFor(() => expect(screen.getByText('status: unreachable')).toBeInTheDocument(), {
+      timeout: 4_000,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 2_500))
+    expect(callCount).toBe(2)
   }, 8_000)
 })

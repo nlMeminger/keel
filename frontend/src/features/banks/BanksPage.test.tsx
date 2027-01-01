@@ -298,7 +298,7 @@ describe('BanksPage', () => {
         ),
       ),
       http.post('/api/v1/banks/b1/sync', () =>
-        HttpResponse.json({ data: { id: 'job-1' } }, { status: 202 }),
+        HttpResponse.json({ data: { job_id: 'job-1' } }, { status: 202 }),
       ),
       http.get('/api/v1/sync/jobs/job-1', () => {
         jobCallCount += 1
@@ -347,7 +347,7 @@ describe('BanksPage', () => {
     setupBaseHandlers([chase], [])
     server.use(
       http.post('/api/v1/banks/b1/sync', () =>
-        HttpResponse.json({ data: { id: 'job-2' } }, { status: 202 }),
+        HttpResponse.json({ data: { job_id: 'job-2' } }, { status: 202 }),
       ),
       http.get('/api/v1/sync/jobs/job-2', () =>
         HttpResponse.json({
@@ -369,7 +369,47 @@ describe('BanksPage', () => {
 
     expect(await screen.findByText('Plaid item revoked.')).toBeInTheDocument()
     expect(await bankToggle('Chase')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Sync now' })).not.toHaveAttribute('data-loading')
   }, 8_000)
+
+  it('shows an error and stops the spinner when the sync cannot start', async () => {
+    setupBaseHandlers([chase])
+    server.use(
+      http.post('/api/v1/banks/b1/sync', () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'plaid_call_limit_reached',
+              message: 'Monthly Plaid call limit reached.',
+            },
+          },
+          { status: 429 },
+        ),
+      ),
+    )
+    renderBanksPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }))
+
+    expect(await screen.findByText(/Monthly Plaid call limit reached/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync now' })).not.toHaveAttribute('data-loading')
+  })
+
+  it('shows an error and stops the spinner when the job status cannot be fetched', async () => {
+    setupBaseHandlers([chase])
+    server.use(
+      http.post('/api/v1/banks/b1/sync', () =>
+        HttpResponse.json({ data: { job_id: 'job-3' } }, { status: 202 }),
+      ),
+      http.get('/api/v1/sync/jobs/job-3', () => new HttpResponse(null, { status: 500 })),
+    )
+    renderBanksPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }))
+
+    expect(await screen.findByText(/Could not check on the sync/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync now' })).not.toHaveAttribute('data-loading')
+  })
 
   it('linking a bank fetches a Link token, opens Plaid Link, and shows the new bank on success', async () => {
     let linked = false

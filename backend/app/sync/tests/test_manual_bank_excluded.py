@@ -23,7 +23,13 @@ def test_scheduled_transaction_sync_skips_a_manual_bank(db: OrmSession) -> None:
 
     result = sync_all_banks_transactions(db)
 
-    assert result == {"added": 0, "modified": 0, "removed": 0, "skipped_disabled": 0}
+    assert result == {
+        "added": 0,
+        "modified": 0,
+        "removed": 0,
+        "failed_banks": [],
+        "skipped_disabled": 0,
+    }
 
 
 def test_scheduled_balance_sync_skips_a_manual_bank(db: OrmSession) -> None:
@@ -33,4 +39,4 @@ def test_scheduled_balance_sync_skips_a_manual_bank(db: OrmSession) -> None:
 
     result = sync_all_banks_balances(db)
 
-    assert result == {"accounts_synced": 0, "skipped_disabled": 0}
+    assert result == {"accounts_synced": 0, "failed_banks": [], "skipped_disabled": 0}

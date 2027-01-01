@@ -13,7 +13,12 @@ from app.categories.models import Category
 from app.core.errors import AppError
 from app.merchants.models import Merchant
 from app.transactions.models import Transaction
-from app.transactions.transfer import confirm_transfer, detect_transfer_candidates, reject_transfer
+from app.transactions.transfer import (
+    confirm_transfer,
+    detect_transfer_candidates,
+    reject_transfer,
+    unpair,
+)
 
 
 def _get_owned_account(db: DbSession, user: User, account_id: uuid.UUID) -> Account:
@@ -67,10 +72,8 @@ def create_transaction(
         pending=pending,
     )
     db.add(txn)
-    db.commit()
-    db.refresh(txn)
-
     detect_transfer_candidates(db, txn)
+    db.commit()
     db.refresh(txn)
     budgets_service.notify_threshold_crossings_for_user(db, user)
     return txn
@@ -188,10 +191,6 @@ def delete_transaction(db: DbSession, user: User, transaction_id: uuid.UUID) -> 
     # Deleting one side of a suggested/confirmed pair must reset the other side's status —
     # the self-referential FK's ON DELETE SET NULL only clears paired_transaction_id, it
     # never touches transfer_status on the other row.
-    if txn.transfer_status in ("suggested", "confirmed") and txn.paired_transaction_id is not None:
-        paired = db.get(Transaction, txn.paired_transaction_id)
-        if paired is not None:
-            paired.transfer_status = "none"
-            paired.paired_transaction_id = None
+    unpair(db, txn)
     db.delete(txn)
     db.commit()
