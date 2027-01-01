@@ -74,14 +74,16 @@ export function AppLayout() {
             >
               {computedColorScheme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
             </ActionIcon>
-            <Menu position="bottom-end">
+            {/* A fixed width, because a long name could otherwise make the menu wider than a
+                phone. That widens the page, which moves the menu, and it never settles. */}
+            <Menu position="bottom-end" width={220}>
               <Menu.Target>
                 <ActionIcon variant="subtle" aria-label="Account menu">
                   <IconChevronDown size={18} />
                 </ActionIcon>
               </Menu.Target>
               <Menu.Dropdown>
-                {user && <Menu.Label>{user.name}</Menu.Label>}
+                {user && <Menu.Label style={{ overflowWrap: 'anywhere' }}>{user.name}</Menu.Label>}
                 <Menu.Item
                   component={Link}
                   to="/settings/profile"

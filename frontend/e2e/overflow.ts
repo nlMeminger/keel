@@ -48,9 +48,18 @@ function findOverflow(): string[] {
   return problems
 }
 
-/** Fails unless everything fits. Retries briefly, because dialogs animate into place. */
+/** Waits for the browser to draw the next frame. */
+const nextFrame = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+
+/** Fails unless everything fits and stays that way. Retries briefly, because dialogs animate
+ * into place. Each try needs several good measurements in a row, so that something flickering
+ * between fitting and overflowing can't pass on one lucky moment. */
 export async function expectNoOverflow(page: Page): Promise<void> {
   await expect(async () => {
-    expect(await page.evaluate(findOverflow)).toEqual([])
+    for (let i = 0; i < 10; i++) {
+      expect(await page.evaluate(findOverflow)).toEqual([])
+      await nextFrame(page)
+    }
   }).toPass({ timeout: 2_000 })
 }
