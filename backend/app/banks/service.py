@@ -29,6 +29,7 @@ from app.core.plaid_client import (
 from app.holdings.models import Holding
 from app.holdings.service import known_cost_basis
 from app.metrics.models import Metric
+from app.notifications import service as notifications_service
 
 T = TypeVar("T")
 
@@ -421,6 +422,36 @@ def get_bank_any_owner(db: DbSession, bank_id: uuid.UUID) -> tuple[Bank, PlaidIt
     return bank, item
 
 
+def set_bank_health(db: DbSession, bank_id: uuid.UUID, health: str) -> None:
+    """The one place `Bank.health` changes, for webhooks, syncs and the admin check alike.
+    Creates a notification only when the bank goes from not needing reauth to needing it, so a
+    bank that keeps failing doesn't notify on every sync.
+
+    `error` never replaces `needs_reauth`: the login is still what has to be fixed, and losing
+    that state would notify again on the next login failure."""
+    stmt = update(Bank).where(Bank.id == bank_id, Bank.health != health)
+    if health == "error":
+        stmt = stmt.where(Bank.health != "needs_reauth")
+    # One conditional UPDATE rather than read-then-write: of two syncs failing at the same
+    # moment, only one gets a row back, so only one notifies.
+    changed = db.execute(
+        stmt.values(health=health).returning(Bank.owner_id, Bank.plaid_item_id)
+    ).one_or_none()
+    if changed is not None and health == "needs_reauth":
+        item = db.get(PlaidItem, changed.plaid_item_id)
+        assert item is not None  # only a Plaid-linked bank ever gets a health signal
+        notifications_service.create_notification(
+            db,
+            changed.owner_id,
+            "bank_needs_reauth",
+            title=f"{item.institution_name} needs you to log in again",
+            body="Its accounts and transactions may stop updating until you do.",
+            related_type="bank",
+            related_id=bank_id,
+        )
+    db.commit()
+
+
 def check_bank_health(db: DbSession, bank: Bank, item: PlaidItem) -> str:
     """`POST /admin/banks/{bank_id}/health-check` (API_SPEC.md §18) — an admin's on-demand
     poll of Plaid's own item status, same interpretation of `item.error` as the webhook
@@ -437,10 +468,9 @@ def check_bank_health(db: DbSession, bank: Bank, item: PlaidItem) -> str:
     )
     error = response.item.error
     if error is None:
-        bank.health = "healthy"
+        set_bank_health(db, bank.id, "healthy")
     elif error.error_code == "ITEM_LOGIN_REQUIRED":
-        bank.health = "needs_reauth"
+        set_bank_health(db, bank.id, "needs_reauth")
     else:
-        bank.health = "error"
-    db.commit()
+        set_bank_health(db, bank.id, "error")
     return bank.health

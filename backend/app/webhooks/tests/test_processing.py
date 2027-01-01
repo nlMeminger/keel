@@ -3,10 +3,12 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.auth.models import User
 from app.banks.models import Bank, PlaidItem
+from app.notifications.models import Notification
 from app.webhooks.service import handle_webhook
 
 
@@ -91,6 +93,8 @@ def test_pending_expiration_sets_needs_reauth(db: OrmSession) -> None:
     )
 
     assert result["health"] == "needs_reauth"
+    [notification] = db.scalars(select(Notification))
+    assert (notification.user_id, notification.related_id) == (user.id, bank.id)
 
 
 def test_login_repaired_restores_healthy(db: OrmSession) -> None:

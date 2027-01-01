@@ -1,6 +1,9 @@
+import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 from plaid.model.transactions_sync_request import TransactionsSyncRequest
 from plaid.model.transactions_sync_response import TransactionsSyncResponse
@@ -12,17 +15,31 @@ from app.auth.models import User
 from app.banks import service as banks_service
 from app.banks.models import Bank, PlaidItem
 from app.core.encryption import decrypt
+from app.core.errors import AppError
 from app.core.plaid_client import ensure_plaid_enabled, get_plaid_client
 from app.transactions.models import Transaction
 from app.transactions.transfer import detect_transfer_candidates
 
+logger = logging.getLogger("app.sync")
 
-def _user_banks(db: DbSession, user: User, bank_id: uuid.UUID | None) -> list[Bank]:
-    """Resolves the scope of a `/sync/*` call: one owned bank if `bank_id` is given (404 if
-    it isn't the caller's), otherwise every bank the caller has linked."""
-    if bank_id is not None:
-        return [banks_service.get_bank(db, user, bank_id)]
-    return list(db.scalars(select(Bank).where(Bank.owner_id == user.id)))
+LinkedBank = tuple[Bank, PlaidItem, User]
+# One kind of sync for one bank, returning its counts (e.g. {"added": 3}).
+BankSync = Callable[[DbSession, User, Bank, PlaidItem], dict[str, int]]
+
+TRANSACTION_COUNTS = ("added", "modified", "removed")
+BALANCE_COUNTS = ("accounts_synced",)
+
+
+def _user_banks(db: DbSession, user: User) -> list[LinkedBank]:
+    """Every Plaid-linked bank the user has. Manual banks have nothing to sync."""
+    return [
+        (bank, item, user)
+        for bank, item in db.execute(
+            select(Bank, PlaidItem)
+            .join(PlaidItem, Bank.plaid_item_id == PlaidItem.id)
+            .where(Bank.owner_id == user.id)
+        )
+    ]
 
 
 def sync_transactions_for_bank(
@@ -114,40 +131,100 @@ def sync_transactions_for_bank(
     return {"added": added, "modified": modified, "removed": removed}
 
 
+def sync_balances_for_bank(
+    db: DbSession, user: User, bank: Bank, item: PlaidItem
+) -> dict[str, int]:
+    accounts = banks_service.pull_accounts_and_holdings(db, user, bank, item)
+    bank.last_synced_at = datetime.now(UTC)
+    db.commit()
+    return {"accounts_synced": len(accounts)}
+
+
+def _full_sync(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> dict[str, int]:
+    accounts_synced = len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
+    transaction_result = sync_transactions_for_bank(db, user, bank, item)
+    return {"accounts_synced": accounts_synced, **transaction_result}
+
+
+def _sync_and_record_health(
+    db: DbSession, user: User, bank: Bank, item: PlaidItem, sync: BankSync
+) -> dict[str, int]:
+    """Runs one bank's sync and keeps `Bank.health` in step with how Plaid answered. Every sync
+    goes through here; a failure still raises.
+
+    A success clears `error` but not `needs_reauth`: Plaid can warn that a login is about to
+    expire while syncs still work, and some calls succeed while others need the login."""
+    bank_id = bank.id
+    try:
+        result = sync(db, user, bank, item)
+    except AppError as exc:
+        db.rollback()
+        if exc.code == "item_login_required":
+            banks_service.set_bank_health(db, bank_id, "needs_reauth")
+        elif exc.code == "plaid_error":
+            banks_service.set_bank_health(db, bank_id, "error")
+        raise  # anything else (disabled, over the call limit) says nothing about the bank
+    if bank.health == "error":
+        banks_service.set_bank_health(db, bank_id, "healthy")
+    return result
+
+
+def _sync_each(
+    db: DbSession, banks: list[LinkedBank], sync: BankSync, counts: tuple[str, ...]
+) -> dict[str, Any]:
+    """Syncs every bank in turn, adding up each of `counts` from their results. A bank
+    that fails is listed under `failed_banks` and the rest still run."""
+    totals = dict.fromkeys(counts, 0)
+    failed_banks: list[dict[str, str]] = []
+    # Ids are read up front: after a failure, a bank deleted mid-run can't be read any more.
+    for bank_id, (bank, item, owner) in [(row[0].id, row) for row in banks]:
+        try:
+            result = _sync_and_record_health(db, owner, bank, item, sync)
+        except AppError as exc:
+            failed_banks.append({"bank_id": str(bank_id), "code": exc.code})
+        except Exception:
+            db.rollback()
+            logger.exception("Unexpected error syncing bank %s", bank_id)
+            failed_banks.append({"bank_id": str(bank_id), "code": "internal_error"})
+        else:
+            for key in counts:
+                totals[key] += result[key]
+    return {**totals, "failed_banks": failed_banks}
+
+
+def _sync_for_user(
+    db: DbSession,
+    user: User,
+    bank_id: uuid.UUID | None,
+    sync: BankSync,
+    counts: tuple[str, ...],
+) -> dict[str, Any]:
+    """With a `bank_id`, that bank's failure fails the job; without one, the other banks still
+    sync and failures are listed in the result."""
+    if bank_id is not None:
+        bank, item = banks_service.get_bank_with_item(db, user, bank_id)
+        return _sync_and_record_health(db, user, bank, item, sync)
+    return _sync_each(db, _user_banks(db, user), sync, counts)
+
+
 def sync_transactions_for_user(
     db: DbSession, user: User, bank_id: uuid.UUID | None
-) -> dict[str, int]:
-    totals = {"added": 0, "modified": 0, "removed": 0}
-    for bank in _user_banks(db, user, bank_id):
-        item = db.get(PlaidItem, bank.plaid_item_id)
-        assert item is not None
-        result = sync_transactions_for_bank(db, user, bank, item)
-        for key, value in result.items():
-            totals[key] += value
-    return totals
+) -> dict[str, Any]:
+    return _sync_for_user(db, user, bank_id, sync_transactions_for_bank, TRANSACTION_COUNTS)
 
 
-def sync_balances_for_user(db: DbSession, user: User, bank_id: uuid.UUID | None) -> dict[str, int]:
-    accounts_synced = 0
-    for bank in _user_banks(db, user, bank_id):
-        item = db.get(PlaidItem, bank.plaid_item_id)
-        assert item is not None
-        accounts_synced += len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
-        bank.last_synced_at = datetime.now(UTC)
-        db.commit()
-    return {"accounts_synced": accounts_synced}
+def sync_balances_for_user(db: DbSession, user: User, bank_id: uuid.UUID | None) -> dict[str, Any]:
+    return _sync_for_user(db, user, bank_id, sync_balances_for_bank, BALANCE_COUNTS)
 
 
 def full_bank_sync(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> dict[str, int]:
     """POST /banks/{bank_id}/sync (API_SPEC.md §3) — the per-bank "Sync now" action refreshes
     both balances/holdings and transactions in one job, rather than making the user trigger
     two separate syncs for one button."""
-    accounts_synced = len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
-    transaction_result = sync_transactions_for_bank(db, user, bank, item)
-    return {"accounts_synced": accounts_synced, **transaction_result}
+    return _sync_and_record_health(db, user, bank, item, _full_sync)
 
 
-def _active_banks_with_owners(db: DbSession) -> list[tuple[Bank, PlaidItem, User]]:
+def _active_banks_with_owners(db: DbSession) -> list[LinkedBank]:
     """Every non-removed, Plaid-linked bank in the system, across every user — the scope
     Celery beat's scheduled sync runs over (API_SPEC.md §16), as opposed to one user's own
     banks. A manual bank has nothing for Plaid to sync, so it's excluded up front rather
@@ -164,31 +241,23 @@ def _active_banks_with_owners(db: DbSession) -> list[tuple[Bank, PlaidItem, User
     return rows
 
 
-def sync_all_banks_transactions(db: DbSession) -> dict[str, int]:
-    """Celery beat's scheduled `sync_transactions` run (API_SPEC.md §16) — every bank in the
-    system, skipping (not erroring on) any owner with Plaid access disabled, so one
-    admin-disabled user never blocks the scheduled run for everyone else."""
-    totals = {"added": 0, "modified": 0, "removed": 0, "skipped_disabled": 0}
-    for bank, item, owner in _active_banks_with_owners(db):
-        if not owner.plaid_enabled:
-            totals["skipped_disabled"] += 1
-            continue
-        result = sync_transactions_for_bank(db, owner, bank, item)
-        for key in ("added", "modified", "removed"):
-            totals[key] += result[key]
-    return totals
+def _sync_all_banks(db: DbSession, sync: BankSync, counts: tuple[str, ...]) -> dict[str, Any]:
+    """One scheduled run over every bank in the system, skipping (not erroring on) any owner
+    with Plaid access disabled, so neither a disabled user nor a failing bank blocks the run
+    for everyone else."""
+    banks = _active_banks_with_owners(db)
+    enabled = [row for row in banks if row[2].plaid_enabled]
+    return {
+        **_sync_each(db, enabled, sync, counts),
+        "skipped_disabled": len(banks) - len(enabled),
+    }
 
 
-def sync_all_banks_balances(db: DbSession) -> dict[str, int]:
-    """Celery beat's scheduled `update_balances` run (API_SPEC.md §16) — same system-wide
-    scope and disabled-owner skip as sync_all_banks_transactions above."""
-    accounts_synced = 0
-    skipped_disabled = 0
-    for bank, item, owner in _active_banks_with_owners(db):
-        if not owner.plaid_enabled:
-            skipped_disabled += 1
-            continue
-        accounts_synced += len(banks_service.pull_accounts_and_holdings(db, owner, bank, item))
-        bank.last_synced_at = datetime.now(UTC)
-        db.commit()
-    return {"accounts_synced": accounts_synced, "skipped_disabled": skipped_disabled}
+def sync_all_banks_transactions(db: DbSession) -> dict[str, Any]:
+    """Celery beat's scheduled `sync_transactions` run (API_SPEC.md §16)."""
+    return _sync_all_banks(db, sync_transactions_for_bank, TRANSACTION_COUNTS)
+
+
+def sync_all_banks_balances(db: DbSession) -> dict[str, Any]:
+    """Celery beat's scheduled `update_balances` run (API_SPEC.md §16)."""
+    return _sync_all_banks(db, sync_balances_for_bank, BALANCE_COUNTS)
