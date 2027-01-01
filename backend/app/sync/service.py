@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from plaid.model.transaction import Transaction as PlaidTransaction
 from plaid.model.transactions_sync_request import TransactionsSyncRequest
 from plaid.model.transactions_sync_response import TransactionsSyncResponse
 from sqlalchemy import select
@@ -18,7 +19,12 @@ from app.core.encryption import decrypt
 from app.core.errors import AppError
 from app.core.plaid_client import ensure_plaid_enabled, get_plaid_client
 from app.transactions.models import Transaction
-from app.transactions.transfer import detect_transfer_candidates
+from app.transactions.transfer import (
+    detect_transfer_candidates,
+    recheck_pairing,
+    repair_orphaned_pairs,
+    unpair,
+)
 
 logger = logging.getLogger("app.sync")
 
@@ -42,22 +48,16 @@ def _user_banks(db: DbSession, user: User) -> list[LinkedBank]:
     ]
 
 
-def sync_transactions_for_bank(
-    db: DbSession, user: User, bank: Bank, item: PlaidItem
-) -> dict[str, int]:
-    """Calls Plaid's /transactions/sync in a cursor loop until has_more is false, upserting
-    added/modified/removed transactions into the shared Transaction table — Plaid signs
-    positive=outflow, the opposite of this app's convention (SPEC.md §5), so every amount is
-    flipped on the way in. Persists the new cursor on PlaidItem once the loop completes."""
-    ensure_plaid_enabled(db, user)
+def _fetch_transaction_updates(
+    db: DbSession, user: User, item: PlaidItem
+) -> tuple[list[PlaidTransaction], list[PlaidTransaction], list[str], str]:
+    """Calls Plaid's /transactions/sync in a cursor loop until has_more is false. Returns every
+    page's added and modified transactions, the removed transactions' ids, and the new cursor."""
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
-    account_map = {
-        account.plaid_account_id: account
-        for account in db.scalars(select(Account).where(Account.bank_id == bank.id))
-    }
-
-    added = modified = removed = 0
+    added: list[PlaidTransaction] = []
+    modified: list[PlaidTransaction] = []
+    removed_ids: list[str] = []
     cursor = item.cursor
     while True:
         # The SDK rejects an explicit cursor=None — omit the kwarg entirely on the first
@@ -70,61 +70,87 @@ def sync_transactions_for_bank(
             )
 
         response = banks_service.call_plaid(db, user.id, "transactions_sync", _sync_page)
+        added.extend(response.added)
+        modified.extend(response.modified)
+        removed_ids.extend(removed.transaction_id for removed in response.removed)
+        cursor = response.next_cursor
+        if not response.has_more:
+            return added, modified, removed_ids, cursor
 
-        for plaid_txn in response.added:
-            account = account_map.get(plaid_txn.account_id)
-            if account is None:
-                continue
-            existing = db.scalar(
-                select(Transaction).where(
-                    Transaction.plaid_transaction_id == plaid_txn.transaction_id
-                )
-            )
-            if existing is not None:
-                continue
-            txn = Transaction(
-                user_id=bank.owner_id,
-                account_id=account.id,
-                amount=-Decimal(str(plaid_txn.amount)),
-                description=plaid_txn.merchant_name or plaid_txn.name,
-                date=plaid_txn.date,
-                pending=plaid_txn.pending,
-                plaid_transaction_id=plaid_txn.transaction_id,
-            )
+
+def _find_by_plaid_id(db: DbSession, plaid_transaction_id: str) -> Transaction | None:
+    return db.scalar(
+        select(Transaction).where(Transaction.plaid_transaction_id == plaid_transaction_id)
+    )
+
+
+def _apply_plaid_fields(txn: Transaction, plaid_txn: PlaidTransaction) -> None:
+    """Copies what Plaid is the source of, leaving everything the user can set (category,
+    merchant, notes, transfer status) alone. Plaid signs positive=outflow, the opposite of this
+    app's convention (SPEC.md §5), so the amount is flipped."""
+    txn.plaid_transaction_id = plaid_txn.transaction_id
+    txn.amount = -Decimal(str(plaid_txn.amount))
+    txn.description = plaid_txn.merchant_name or plaid_txn.name
+    txn.date = plaid_txn.date
+    txn.pending = plaid_txn.pending
+
+
+def sync_transactions_for_bank(
+    db: DbSession, user: User, bank: Bank, item: PlaidItem
+) -> dict[str, int]:
+    """Applies everything Plaid reports as changed since the last sync to the shared Transaction
+    table. All pages are fetched first and saved in one commit with the new cursor: a pending
+    transaction's removal can arrive on an earlier page than the posted one replacing it."""
+    ensure_plaid_enabled(db, user)
+    plaid_added, plaid_modified, removed_ids, cursor = _fetch_transaction_updates(db, user, item)
+    account_map = {
+        account.plaid_account_id: account
+        for account in db.scalars(select(Account).where(Account.bank_id == bank.id))
+    }
+
+    added = modified = removed = 0
+    for plaid_txn in plaid_added:
+        account = account_map.get(plaid_txn.account_id)
+        if account is None or _find_by_plaid_id(db, plaid_txn.transaction_id) is not None:
+            continue
+        # A posted transaction comes as a new one pointing at the pending one it replaces.
+        # Updating the pending row, rather than adding another, keeps the user's changes to it.
+        pending_txn = (
+            _find_by_plaid_id(db, plaid_txn.pending_transaction_id)
+            if plaid_txn.pending_transaction_id is not None
+            else None
+        )
+        if pending_txn is not None:
+            _apply_plaid_fields(pending_txn, plaid_txn)
+            recheck_pairing(db, pending_txn)
+            modified += 1
+        else:
+            txn = Transaction(user_id=bank.owner_id, account_id=account.id)
+            _apply_plaid_fields(txn, plaid_txn)
             db.add(txn)
-            db.flush()
             detect_transfer_candidates(db, txn)
             added += 1
 
-        for plaid_txn in response.modified:
-            existing = db.scalar(
-                select(Transaction).where(
-                    Transaction.plaid_transaction_id == plaid_txn.transaction_id
-                )
-            )
-            if existing is None:
-                continue
-            existing.amount = -Decimal(str(plaid_txn.amount))
-            existing.description = plaid_txn.merchant_name or plaid_txn.name
-            existing.date = plaid_txn.date
-            existing.pending = plaid_txn.pending
-            modified += 1
+    for plaid_txn in plaid_modified:
+        existing = _find_by_plaid_id(db, plaid_txn.transaction_id)
+        if existing is None:
+            continue
+        _apply_plaid_fields(existing, plaid_txn)
+        recheck_pairing(db, existing)
+        modified += 1
 
-        for removed_txn in response.removed:
-            existing = db.scalar(
-                select(Transaction).where(
-                    Transaction.plaid_transaction_id == removed_txn.transaction_id
-                )
-            )
-            if existing is not None:
-                db.delete(existing)
-                removed += 1
+    # A pending transaction updated above now has its posted id, so its removal finds nothing.
+    for removed_id in removed_ids:
+        existing = _find_by_plaid_id(db, removed_id)
+        if existing is None:
+            continue
+        paired = unpair(db, existing)
+        db.delete(existing)
+        if paired is not None:
+            detect_transfer_candidates(db, paired)
+        removed += 1
 
-        cursor = response.next_cursor
-        db.commit()
-        if not response.has_more:
-            break
-
+    repair_orphaned_pairs(db, bank.owner_id)
     item.cursor = cursor
     bank.last_synced_at = datetime.now(UTC)
     db.commit()
