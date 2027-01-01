@@ -9,6 +9,8 @@ Monorepo, organized by domain (one vertical slice per resource area) rather than
 ```
 /
 ├── CLAUDE.md  SPEC.md  API_SPEC.md  ROADMAP.md  README.md
+├── LICENSE  CLA.md  CONTRIBUTING.md
+├── docs/images/                 # README screenshots, made-up data only
 ├── docker-compose.yml
 ├── .gitignore
 ├── .github/workflows/ci.yml
