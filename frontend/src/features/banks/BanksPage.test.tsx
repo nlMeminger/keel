@@ -43,6 +43,7 @@ const chase: Bank = {
   health: 'healthy',
   last_synced_at: '2026-01-01T00:00:00Z',
   account_count: 2,
+  needs_account_match: false,
   created_at: '2026-01-01T00:00:00Z',
 }
 
@@ -55,6 +56,7 @@ const creditUnion: Bank = {
   health: 'healthy',
   last_synced_at: null,
   account_count: 0,
+  needs_account_match: false,
   created_at: '2026-01-01T00:00:00Z',
 }
 

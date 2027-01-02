@@ -1,28 +1,16 @@
 import { Button, Stack, Text } from '@mantine/core'
-import { useEffect } from 'react'
-import { usePlaidLink } from 'react-plaid-link'
-import { useCreateLinkToken, useExchangeToken } from './api'
+import { type Bank, useCreateLinkToken, useExchangeToken } from './api'
+import { useOpenPlaidLink } from './use-open-plaid-link'
 
 /** "Link a bank" entry point (ROADMAP 7.9) — fetches a Link token, hands it to Plaid's own
- * Link UI, then exchanges the public_token it returns for a real bank connection. Plaid
- * Link only becomes `ready` once it has a non-empty token, so opening it waits on that via
- * the effect below rather than wiring a token straight into the button's onClick. */
-export function LinkBankButton() {
+ * Link UI, then exchanges the public_token it returns for a real bank connection. */
+export function LinkBankButton({ onLinked }: { onLinked: (bank: Bank) => void }) {
   const createLinkToken = useCreateLinkToken()
   const exchangeToken = useExchangeToken()
 
-  const { open, ready } = usePlaidLink({
-    token: createLinkToken.data?.link_token ?? '',
-    onSuccess: (publicToken) => {
-      if (publicToken) exchangeToken.mutate(publicToken)
-    },
+  useOpenPlaidLink(createLinkToken.data?.link_token, (publicToken) => {
+    if (publicToken) exchangeToken.mutate(publicToken, { onSuccess: onLinked })
   })
-
-  useEffect(() => {
-    if (ready && createLinkToken.data) {
-      open()
-    }
-  }, [ready, createLinkToken.data, open])
 
   const error = createLinkToken.isError
     ? 'Failed to start linking a bank.'

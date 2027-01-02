@@ -10,6 +10,8 @@ import {
   useBankSync,
   useUnlinkBank,
 } from './api'
+import { AccountMatching } from './AccountMatching'
+import { ReconnectButton } from './ReconnectButton'
 
 export function BankDetailPage() {
   const { bankId = '' } = useParams<{ bankId: string }>()
@@ -44,7 +46,10 @@ export function BankDetailPage() {
           {bank.last_synced_at ? `Last synced ${bank.last_synced_at}` : 'Never synced'}
         </Text>
       )}
-      <Group>
+      <Group align="flex-start">
+        {bank.is_plaid_linked && health === 'needs_reauth' && (
+          <ReconnectButton bankId={bankId} size="sm" onReconnected={sync} />
+        )}
         {bank.is_plaid_linked && (
           <Button size="sm" onClick={sync} loading={isSyncing}>
             Sync now
@@ -65,6 +70,7 @@ export function BankDetailPage() {
           {syncError}
         </Text>
       )}
+      {bank.is_plaid_linked && <AccountMatching bank={bank} onMatched={sync} />}
 
       <Title order={2} size="h4">
         Accounts

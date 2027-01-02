@@ -617,6 +617,45 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/banks/{bank_id}/health-check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check Bank Health
+     * @description Updates the bank's health from Plaid, for right after the user logs in to it again. Asks
+     *     Plaid rather than taking the browser's word for it, and needs no webhook.
+     */
+    post: operations['check_bank_health_api_v1_banks__bank_id__health_check_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/banks/{bank_id}/account-matches': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Account Matches */
+    get: operations['get_account_matches_api_v1_banks__bank_id__account_matches_get']
+    put?: never
+    /** Match Accounts */
+    post: operations['match_accounts_api_v1_banks__bank_id__account_matches_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/budgets': {
     parameters: {
       query?: never
@@ -1337,6 +1376,28 @@ export interface components {
       /** Bank Id */
       bank_id?: string | null
     }
+    /** AccountMatch */
+    AccountMatch: {
+      /**
+       * Account Id
+       * Format: uuid
+       */
+      account_id: string
+      /** Previous Account Id */
+      previous_account_id: string | null
+    }
+    /** AccountMatchOptions */
+    AccountMatchOptions: {
+      /** Accounts */
+      accounts: components['schemas']['LinkedAccount'][]
+      /** Previous Accounts */
+      previous_accounts: components['schemas']['PreviousAccount'][]
+    }
+    /** AccountMatchRequest */
+    AccountMatchRequest: {
+      /** Matches */
+      matches: components['schemas']['AccountMatch'][]
+    }
     /** AccountPublic */
     AccountPublic: {
       /**
@@ -1714,6 +1775,8 @@ export interface components {
       last_synced_at: string | null
       /** Account Count */
       account_count: number
+      /** Needs Account Match */
+      needs_account_match: boolean
       /**
        * Created At
        * Format: date-time
@@ -2059,6 +2122,10 @@ export interface components {
     Envelope_AccessTokenData_: {
       data: components['schemas']['AccessTokenData']
     }
+    /** Envelope[AccountMatchOptions] */
+    Envelope_AccountMatchOptions_: {
+      data: components['schemas']['AccountMatchOptions']
+    }
     /** Envelope[AccountPublic] */
     Envelope_AccountPublic_: {
       data: components['schemas']['AccountPublic']
@@ -2352,6 +2419,23 @@ export interface components {
        * Format: uuid
        */
       bank_id: string
+    }
+    /**
+     * LinkedAccount
+     * @description One of the bank's accounts. Only a previous account of the same `account_type` fits it.
+     */
+    LinkedAccount: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Name */
+      name: string
+      /** Account Type */
+      account_type: string
+      /** Balance */
+      balance: string
     }
     /** LogEntryPublic */
     LogEntryPublic: {
@@ -2659,6 +2743,27 @@ export interface components {
       group: string
       /** Count */
       count: number
+    }
+    /**
+     * PreviousAccount
+     * @description An account left from a bank that was unlinked, which a newly linked one can continue.
+     */
+    PreviousAccount: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Name */
+      name: string
+      /** Account Type */
+      account_type: string
+      /** Balance */
+      balance: string
+      /** Inactive Since */
+      inactive_since: string | null
+      /** Transaction Count */
+      transaction_count: number
     }
     /** RecurringTransactionCreateRequest */
     RecurringTransactionCreateRequest: {
@@ -4469,6 +4574,103 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['Envelope_BankSyncResponse_']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  check_bank_health_api_v1_banks__bank_id__health_check_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bank_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_BankPublic_']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  get_account_matches_api_v1_banks__bank_id__account_matches_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bank_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_AccountMatchOptions_']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  match_accounts_api_v1_banks__bank_id__account_matches_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        bank_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountMatchRequest']
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_BankPublic_']
         }
       }
       /** @description Validation Error */

@@ -9,6 +9,8 @@ import type { components } from '../../types/api'
 export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
 export type Bank = components['schemas']['BankPublic']
 export type BankCreateInput = components['schemas']['BankCreateRequest']
+export type AccountMatchOptions = components['schemas']['AccountMatchOptions']
+export type AccountMatch = components['schemas']['AccountMatch']
 type BankSyncResponse = components['schemas']['BankSyncResponse']
 
 // `health` is a free-form string server-side (SPEC.md §5), not a real enum — this is just
@@ -70,6 +72,55 @@ export function useCreateLinkToken() {
       apiFetch<{ data: LinkTokenResponse }>('/plaid/link-token', { method: 'POST' }).then(
         (r) => r.data,
       ),
+  })
+}
+
+/** Fetches a Link token for logging in again to a bank that is already linked. */
+export function useCreateUpdateLinkToken() {
+  return useMutation({
+    mutationFn: (bankId: string) =>
+      apiFetch<{ data: LinkTokenResponse }>('/plaid/link-token/update', {
+        method: 'POST',
+        body: JSON.stringify({ bank_id: bankId }),
+      }).then((r) => r.data),
+  })
+}
+
+/** Has the backend ask Plaid for the bank's health, for after the user logged in to it again.
+ * `onChecked` is part of the hook, not passed to `mutate`, because a healthy answer removes the
+ * button that asked, and callbacks passed to `mutate` don't run after that. */
+export function useCheckBankHealth(bankId: string, onChecked: () => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<{ data: Bank }>(`/banks/${bankId}/health-check`, { method: 'POST' }),
+    onSuccess: () => {
+      onChecked()
+      queryClient.invalidateQueries({ queryKey: ['banks'] })
+    },
+  })
+}
+
+/** The bank's accounts, and the ones from unlinked banks they could continue. */
+export function useAccountMatchOptions(bankId: string) {
+  return useQuery({
+    queryKey: ['banks', bankId, 'account-matches'],
+    queryFn: () =>
+      apiFetch<{ data: AccountMatchOptions }>(`/banks/${bankId}/account-matches`).then(
+        (r) => r.data,
+      ),
+  })
+}
+
+export function useMatchAccounts(bankId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (matches: AccountMatch[]) =>
+      apiFetch<{ data: Bank }>(`/banks/${bankId}/account-matches`, {
+        method: 'POST',
+        body: JSON.stringify({ matches }),
+      }),
+    // Merging moves transactions, holdings, rules and balances, so everything may have changed.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 

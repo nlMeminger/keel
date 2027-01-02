@@ -84,6 +84,18 @@ def sync_bank(
     return {"data": BankSyncResponse(job_id=job.id)}
 
 
+@router.post("/{bank_id}/health-check", response_model=Envelope[BankPublic])
+def check_bank_health(
+    bank_id: uuid.UUID, db: DbSession = Depends(get_db), user: User = Depends(get_current_user)
+) -> dict[str, BankPublic]:
+    """Updates the bank's health from Plaid, for right after the user logs in to it again. Asks
+    Plaid rather than taking the browser's word for it, and needs no webhook."""
+    bank, item = service.get_bank_with_item(db, user, bank_id)
+    ensure_plaid_enabled(db, user)
+    service.check_bank_health(db, bank, item)
+    return {"data": _bank_public(db, bank)}
+
+
 @router.get("/{bank_id}/account-matches", response_model=Envelope[AccountMatchOptions])
 def get_account_matches(
     bank_id: uuid.UUID, db: DbSession = Depends(get_db), user: User = Depends(get_current_user)
