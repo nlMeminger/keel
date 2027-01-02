@@ -222,6 +222,10 @@ const pages: PageCase[] = [
         await page.getByRole('option', { name: 'Uncategorized' }).click()
         await expect(page.getByText(/^Could not save/)).toBeVisible()
       },
+      'undoing a transfer refused': async (page) => {
+        await page.getByRole('button', { name: 'Undo transfer' }).click()
+        await expect(page.getByText(/^Could not undo/)).toBeVisible()
+      },
     },
   },
   {

@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Table, Text, TextInput, ThemeIcon } from '@mantine/core'
+import { Badge, Button, Group, Stack, Table, Text, TextInput, ThemeIcon } from '@mantine/core'
 import { IconArrowsLeftRight } from '@tabler/icons-react'
 import { useState } from 'react'
 import { LoadError } from '../../components/LoadError'
@@ -25,6 +25,7 @@ function TransactionRow({
   canDelete: boolean
 }) {
   const updateTransaction = useUpdateTransaction()
+  const undoTransfer = useUpdateTransaction()
   const deleteTransaction = useDeleteTransaction()
   const [editingNotes, setEditingNotes] = useState(false)
   const [notes, setNotes] = useState(transaction.notes ?? '')
@@ -88,17 +89,36 @@ function TransactionRow({
         )}
       </Table.Td>
       <Table.Td>
-        {canDelete && (
-          <Button
-            size="xs"
-            variant="subtle"
-            color="red"
-            onClick={() => deleteTransaction.mutate(transaction.id)}
-            loading={deleteTransaction.isPending}
-          >
-            Delete
-          </Button>
-        )}
+        <Stack gap={4} align="flex-start">
+          {transaction.is_transfer && (
+            <Button
+              size="xs"
+              variant="subtle"
+              onClick={() =>
+                undoTransfer.mutate({ id: transaction.id, input: { transfer_status: 'rejected' } })
+              }
+              loading={undoTransfer.isPending}
+            >
+              Undo transfer
+            </Button>
+          )}
+          {undoTransfer.isError && (
+            <Text role="alert" c="red" size="sm" style={{ overflowWrap: 'anywhere' }}>
+              Could not undo: {undoTransfer.error.message}
+            </Text>
+          )}
+          {canDelete && (
+            <Button
+              size="xs"
+              variant="subtle"
+              color="red"
+              onClick={() => deleteTransaction.mutate(transaction.id)}
+              loading={deleteTransaction.isPending}
+            >
+              Delete
+            </Button>
+          )}
+        </Stack>
       </Table.Td>
     </Table.Tr>
   )

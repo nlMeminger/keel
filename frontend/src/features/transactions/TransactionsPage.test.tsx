@@ -163,6 +163,51 @@ describe('TransactionsPage', () => {
     expect(screen.queryByRole('combobox', { name: /^Category for/ })).not.toBeInTheDocument()
   })
 
+  it('undoes a confirmed transfer, so its category can be changed again', async () => {
+    let transaction: object = { ...txn, is_transfer: true, transfer_status: 'confirmed' }
+    setupBaseHandlers([])
+    server.use(
+      http.get('/api/v1/transactions', ({ request }) => {
+        const suggested = new URL(request.url).searchParams.has('transfer_status')
+        return HttpResponse.json(pageOf(suggested ? [] : [transaction]))
+      }),
+      http.patch('/api/v1/transactions/t1', async ({ request }) => {
+        expect(await request.json()).toEqual({ transfer_status: 'rejected' })
+        transaction = { ...txn, category_id: null, transfer_status: 'rejected' }
+        return HttpResponse.json({ data: transaction })
+      }),
+    )
+    const { queryClient } = renderTransactionsPage()
+    queryClient.setQueryData(['budgets'], [])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo transfer' }))
+
+    expect(await screen.findByRole('combobox', { name: 'Category for Groceries run' })).toHaveValue(
+      'Uncategorized',
+    )
+    expect(screen.queryByRole('button', { name: 'Undo transfer' })).not.toBeInTheDocument()
+    expect(queryClient.getQueryState(['budgets'])?.isInvalidated).toBe(true)
+  })
+
+  it('says why when undoing a transfer is refused', async () => {
+    setupBaseHandlers([{ ...txn, is_transfer: true, transfer_status: 'confirmed' }])
+    server.use(
+      http.patch('/api/v1/transactions/t1', () =>
+        HttpResponse.json(
+          { error: { code: 'no_transfer', message: 'This is not a transfer.' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderTransactionsPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo transfer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not undo: This is not a transfer.',
+    )
+  })
+
   it('shows suggested transfers with confirm/reject controls', async () => {
     const suggestedTxn = {
       ...txn,
