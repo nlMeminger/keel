@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 
@@ -19,6 +20,8 @@ from app.config import settings
 from app.core.encryption import decrypt
 from app.core.errors import AppError
 from app.core.plaid_client import ensure_plaid_enabled, get_plaid_client
+
+logger = logging.getLogger("app.plaid_link")
 
 CLIENT_NAME = "Keel"
 LANGUAGE = "en"
@@ -91,7 +94,10 @@ def create_link_token_for_reauth(
 def exchange_public_token(db: DbSession, user: User, public_token: str) -> tuple[Bank, PlaidItem]:
     """POST /plaid/exchange-token (API_SPEC.md §2) — one-time exchange of Link's public_token
     for a real access_token, then creates the Bank/PlaidItem pair backing the rest of Phase 7.
-    public_token is single-use; nothing here retries on failure."""
+    public_token is single-use; nothing here retries on failure.
+
+    Once the bank is saved this succeeds, whatever happens next: reporting a failure would invite
+    linking the same bank a second time."""
     ensure_plaid_enabled(db, user)
     client = get_plaid_client()
     exchange = banks_service.call_plaid(
@@ -133,6 +139,10 @@ def exchange_public_token(db: DbSession, user: User, public_token: str) -> tuple
         institution_name=institution.name,
     )
     # A Bank can briefly exist with zero accounts (ROADMAP 7.1) — this closes that window
-    # immediately rather than waiting for the first scheduled/manual sync.
-    banks_service.pull_accounts_and_holdings(db, user, bank, created_item)
+    # immediately, and finds out whether the user has to match accounts to earlier ones first.
+    try:
+        banks_service.pull_accounts_and_holdings(db, user, bank, created_item)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not pull everything for the newly linked bank %s", bank.id)
     return bank, created_item

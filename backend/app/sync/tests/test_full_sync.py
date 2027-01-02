@@ -12,12 +12,12 @@ from sqlalchemy.orm import Session as OrmSession
 from app.accounts.models import Account
 from app.auth.models import User
 from app.banks.models import Bank, PlaidItem
-from app.banks.service import pull_accounts_and_holdings
+from app.banks.service import HoldingsSyncError, pull_accounts_and_holdings
 from app.banks.tests.conftest import link_bank
 from app.holdings.models import Holding
 from app.metrics.models import Metric
 from app.sync import service as sync_service
-from app.sync.tests.conftest import plaid_txn, txn_page
+from app.sync.tests.conftest import plaid_error, plaid_txn, txn_page
 from app.sync.tests.test_relink import FakePlaid, login, plaid  # noqa: F401
 from app.transactions.models import Transaction
 
@@ -34,6 +34,30 @@ def linked(db: OrmSession, plaid: FakePlaid, login: tuple[Auth, uuid.UUID]) -> L
 
 def _count(db: OrmSession, model: type) -> int:
     return db.scalar(select(func.count()).select_from(model)) or 0
+
+
+@pytest.mark.parametrize(
+    ("code", "health"), [("INSTITUTION_DOWN", "error"), ("ITEM_LOGIN_REQUIRED", "needs_reauth")]
+)
+def test_an_investment_error_still_syncs_the_rest_and_is_reported(
+    db: OrmSession,
+    plaid: FakePlaid,  # noqa: F811
+    linked: Linked,
+    code: str,
+    health: str,
+) -> None:
+    plaid.holdings_error = plaid_error(code)
+    plaid.set_account("checking1", 750)
+    plaid.pages = [txn_page(added=[plaid_txn("checking1", "coffee", 4)])]
+
+    with pytest.raises(HoldingsSyncError, match="Investment holdings could not be updated"):
+        sync_service.full_bank_sync(db, *linked)
+
+    assert _count(db, Transaction) == 1
+    balance = select(Account.balance).where(Account.plaid_account_id == "checking1")
+    assert db.scalar(balance) == 750
+    assert _count(db, Holding) == 1
+    assert linked[1].health == health
 
 
 def test_a_deactivated_account_stays_deactivated_after_every_kind_of_sync(

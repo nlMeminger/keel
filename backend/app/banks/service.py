@@ -37,6 +37,18 @@ T = TypeVar("T")
 logger = logging.getLogger("app.banks")
 
 
+class HoldingsSyncError(AppError):
+    """Plaid refused the holdings request, after the accounts themselves were saved. Keeps the
+    original code, so the bank's health follows from it as from any other Plaid error."""
+
+    def __init__(self, cause: AppError) -> None:
+        super().__init__(
+            cause.status_code,
+            cause.code,
+            f"Investment holdings could not be updated: {cause.message}",
+        )
+
+
 def log_plaid_call(
     db: DbSession, user_id: uuid.UUID, endpoint: str, status: str, error_code: str | None = None
 ) -> None:
@@ -187,7 +199,8 @@ def pull_accounts_and_holdings(
     entry — idempotent on Plaid's own account_id, so this is safe to call again on every
     later balance/transaction sync (7.4/7.5), not just once at link time.
 
-    An account the user deactivated is left exactly as it was."""
+    An account the user deactivated is left exactly as it was. Raises HoldingsSyncError if only
+    the holdings failed: the accounts are saved by then, and the stored holdings are kept."""
     ensure_plaid_enabled(db, user)
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
@@ -251,7 +264,10 @@ def pull_accounts_and_holdings(
         a.plaid_account_id: a for a in accounts if a.account_type == "investment"
     }
     if investment_accounts:
-        _pull_holdings(db, user, client, access_token, investment_accounts)
+        try:
+            _pull_holdings(db, user, client, access_token, investment_accounts)
+        except AppError as exc:
+            raise HoldingsSyncError(exc) from exc
 
     return accounts
 

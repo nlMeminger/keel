@@ -212,8 +212,17 @@ def sync_balances_for_bank(
 
 
 def _full_sync(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> dict[str, int]:
-    accounts_synced = len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
+    """Accounts, holdings and transactions. A holdings failure is raised only once the
+    transactions are in, so it is reported without costing anything else."""
+    accounts_synced = 0
+    holdings_error: banks_service.HoldingsSyncError | None = None
+    try:
+        accounts_synced = len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
+    except banks_service.HoldingsSyncError as exc:
+        holdings_error = exc
     transaction_result = sync_transactions_for_bank(db, user, bank, item)
+    if holdings_error is not None:
+        raise holdings_error
     return {"accounts_synced": accounts_synced, **transaction_result}
 
 
