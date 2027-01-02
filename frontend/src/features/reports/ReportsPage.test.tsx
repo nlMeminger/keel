@@ -113,6 +113,34 @@ describe('ReportsPage', () => {
     expect(cells.map((cell) => cell.textContent)).toEqual(['CASH', '500', '—', '$500.00', '—'])
   })
 
+  it('shows a dash for a card without a credit limit', async () => {
+    mockAllReports()
+    server.use(
+      http.get('/api/v1/reports/credit-health', () =>
+        HttpResponse.json({
+          data: {
+            accounts: [
+              {
+                account_id: 'a1',
+                name: 'Charge card',
+                balance: '250.00',
+                credit_limit: null,
+                utilization: null,
+              },
+            ],
+            overall_utilization: null,
+            credit_score_history: [],
+          },
+        }),
+      ),
+    )
+    renderWithProviders(<ReportsPage />)
+
+    const row = (await screen.findByText('Charge card')).closest('tr')!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells.map((cell) => cell.textContent)).toEqual(['Charge card', '$250.00', '—', '—'])
+  })
+
   it('renders empty states for a brand-new user without erroring', async () => {
     server.use(
       http.get('/api/v1/reports/net-worth-history', () => HttpResponse.json(pageOf([]))),

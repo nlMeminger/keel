@@ -126,7 +126,11 @@ function CreditHealthSection() {
                   <Table.Td>{row.name}</Table.Td>
                   <Table.Td>{formatCurrency(row.balance)}</Table.Td>
                   <Table.Td>{formatCurrency(row.credit_limit)}</Table.Td>
-                  <Table.Td>{Math.round(Number(row.utilization) * 100)}%</Table.Td>
+                  <Table.Td>
+                    {row.utilization === null
+                      ? '—'
+                      : `${Math.round(Number(row.utilization) * 100)}%`}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
