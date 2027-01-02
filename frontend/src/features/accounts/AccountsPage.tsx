@@ -33,6 +33,7 @@ import {
 import {
   type Account,
   type AccountCreateInput,
+  type AccountUpdateInput,
   useAccounts,
   useCreateAccount,
   useDeactivateAccount,
@@ -178,35 +179,72 @@ function CreateAccountForm() {
   )
 }
 
-export function AccountRow({ account }: { account: Account }) {
+/** Edit form for one account. It is only on the page while editing, so each time Edit is opened
+ * it starts from the values shown at that moment. */
+function EditAccountForm({ account, onClose }: { account: Account; onClose: () => void }) {
   const updateAccount = useUpdateAccount()
+  // Kept as it was on opening: `account` itself can be refreshed while the form is open.
+  const [original] = useState(account)
+  const [name, setName] = useState(original.name)
+  const [balance, setBalance] = useState(original.balance)
+
+  /** Sends only what the user changed, so a balance that was updated elsewhere in the meantime
+   * isn't put back. */
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault()
+    const input: AccountUpdateInput = {}
+    if (name !== original.name) input.name = name
+    if (Number(balance) !== Number(original.balance)) input.balance = balance
+    if (Object.keys(input).length === 0) {
+      onClose()
+      return
+    }
+    updateAccount.mutate({ id: account.id, input }, { onSuccess: onClose })
+  }
+
+  return (
+    <Stack component="form" gap="xs" onSubmit={handleSubmit}>
+      <Group>
+        <TextInput
+          aria-label="Account name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        {account.is_plaid_linked ? (
+          // A linked account's balance comes from the bank, so the API refuses changes to it.
+          <Text fw={600}>{formatCurrency(account.balance)}</Text>
+        ) : (
+          <MoneyInput aria-label="Account balance" value={balance} onChange={setBalance} required />
+        )}
+        <Button size="sm" type="submit" loading={updateAccount.isPending}>
+          Save
+        </Button>
+        <Button size="sm" variant="subtle" onClick={onClose}>
+          Cancel
+        </Button>
+      </Group>
+      {updateAccount.isError && (
+        <Text role="alert" c="red" size="sm" style={{ overflowWrap: 'anywhere' }}>
+          {updateAccount.error instanceof ApiError
+            ? updateAccount.error.message
+            : 'Failed to save the account.'}
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
+export function AccountRow({ account }: { account: Account }) {
   const deactivateAccount = useDeactivateAccount()
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(account.name)
-  const [balance, setBalance] = useState(account.balance)
   const meta = ACCOUNT_TYPE_META[account.account_type as AccountType]
   const Icon = meta.icon
-
-  function handleSave() {
-    updateAccount.mutate(
-      { id: account.id, input: { name, balance } },
-      { onSuccess: () => setEditing(false) },
-    )
-  }
 
   return (
     <Paper component="li" withBorder p="md" radius="lg" style={{ listStyle: 'none' }}>
       {editing ? (
-        <Group>
-          <TextInput value={name} onChange={(e) => setName(e.target.value)} />
-          <MoneyInput value={balance} onChange={setBalance} />
-          <Button size="sm" onClick={handleSave} loading={updateAccount.isPending}>
-            Save
-          </Button>
-          <Button size="sm" variant="subtle" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </Group>
+        <EditAccountForm account={account} onClose={() => setEditing(false)} />
       ) : (
         <Group justify="space-between">
           <Group gap="sm" wrap="nowrap">

@@ -263,6 +263,11 @@ const page = (data: unknown[]) => ({
   data,
   pagination: { page: 1, page_size: 25, total_count: data.length, total_pages: 1 },
 })
+// Lists that show a page at a time, with more pages on both sides so their buttons are on screen.
+const middlePage = (data: unknown[]) => ({
+  data,
+  pagination: { page: 2, page_size: 25, total_count: 75, total_pages: 3 },
+})
 const one = (data: unknown) => ({ data })
 
 // GET responses, keyed by path under /api/v1.
@@ -272,8 +277,8 @@ const responses: Record<string, unknown> = {
   '/accounts': page(accounts),
   '/accounts/investment': one(accounts[2]),
   '/accounts/investment/holdings': page([holding]),
-  '/admin/audit-log': page([auditEntry]),
-  '/admin/users': page([adminUser]),
+  '/admin/audit-log': middlePage([auditEntry]),
+  '/admin/users': middlePage([adminUser]),
   '/admin/users/user': one(adminUser),
   '/assets': page(assets),
   '/banks': page([bank('bank', LONG_NAME, 'healthy'), bank('word', LONG_WORD, 'needs_reauth')]),
@@ -286,7 +291,7 @@ const responses: Record<string, unknown> = {
   '/dashboard/summary': one(dashboard),
   '/goals': page(goals),
   '/merchants': page(merchants),
-  '/notifications': page(notifications),
+  '/notifications': middlePage(notifications),
   '/recurring-transactions': page(recurring),
   '/reports/cash-flow': page(cashFlow),
   '/reports/credit-health': one(creditHealth),

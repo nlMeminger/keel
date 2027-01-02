@@ -81,6 +81,10 @@ def update_account(
 ) -> Account:
     account = get_account(db, user, account_id)
     balance_changed = balance is not None and balance != account.balance
+    if balance_changed and account.is_plaid_linked:
+        raise AppError(
+            403, "plaid_linked_account", "The balance of a linked account comes from your bank."
+        )
 
     if name is not None:
         account.name = name

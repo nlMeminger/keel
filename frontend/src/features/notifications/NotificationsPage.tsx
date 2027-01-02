@@ -1,6 +1,7 @@
 import { Button, Checkbox, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconBell } from '@tabler/icons-react'
 import { useState } from 'react'
+import { PageControls } from '../../components/PageControls'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
   useDismissNotification,
@@ -60,7 +61,8 @@ function NotificationRow({ notification }: { notification: Notification }) {
 
 export function NotificationsPage() {
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const { data: notifications, isLoading } = useNotifications(unreadOnly)
+  const [page, setPage] = useState(1)
+  const { data: notifications, isLoading } = useNotifications(unreadOnly, page)
 
   return (
     <Stack>
@@ -69,20 +71,24 @@ export function NotificationsPage() {
         <Checkbox
           label="Unread only"
           checked={unreadOnly}
-          onChange={(e) => setUnreadOnly(e.currentTarget.checked)}
+          onChange={(e) => {
+            setUnreadOnly(e.currentTarget.checked)
+            setPage(1)
+          }}
         />
       </Group>
       {isLoading || !notifications ? (
         <Text>Loading notifications…</Text>
-      ) : notifications.length === 0 ? (
+      ) : notifications.data.length === 0 ? (
         <Text c="dimmed">No notifications.</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>
-          {notifications.map((notification) => (
+          {notifications.data.map((notification) => (
             <NotificationRow key={notification.id} notification={notification} />
           ))}
         </Stack>
       )}
+      {notifications && <PageControls pagination={notifications.pagination} onChange={setPage} />}
     </Stack>
   )
 }

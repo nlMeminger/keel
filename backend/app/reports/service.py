@@ -14,6 +14,7 @@ from app.categories.models import Category
 from app.holdings.models import Holding
 from app.metrics.models import Metric
 from app.transactions.models import Transaction
+from app.transactions.transfer import not_a_transfer
 
 Granularity = Literal["day", "week", "month"]
 
@@ -151,8 +152,8 @@ def net_worth_history(
 def cash_flow(
     db: DbSession, user: User, granularity: Granularity, date_from: date, date_to: date
 ) -> list[tuple[date, date, Decimal, Decimal]]:
-    """Inflow/outflow summed within each period (not a latest-value read) — excludes any
-    transaction with is_transfer=true (API_SPEC.md §15)."""
+    """Inflow/outflow summed within each period (not a latest-value read) — excludes
+    transfers (API_SPEC.md §15)."""
     results: list[tuple[date, date, Decimal, Decimal]] = []
     inflow_expr = func.coalesce(
         func.sum(case((Transaction.amount > 0, Transaction.amount), else_=0)), 0
@@ -164,7 +165,7 @@ def cash_flow(
         inflow, outflow = db.execute(
             select(inflow_expr, outflow_expr).where(
                 Transaction.user_id == user.id,
-                Transaction.is_transfer.is_(False),
+                not_a_transfer(),
                 Transaction.date >= start,
                 Transaction.date <= end,
             )
@@ -176,7 +177,7 @@ def cash_flow(
 def spending_by_category(
     db: DbSession, user: User, date_from: date, date_to: date
 ) -> list[tuple[uuid.UUID | None, str | None, Decimal]]:
-    """Category breakdown of outflow over a date range — excludes is_transfer=true
+    """Category breakdown of outflow over a date range — excludes transfers
     (API_SPEC.md §15). category_id/name are None for uncategorized spend."""
     stmt = (
         select(Category.id, Category.primary_category, func.sum(-Transaction.amount).label("total"))
@@ -184,7 +185,7 @@ def spending_by_category(
         .outerjoin(Category, Transaction.category_id == Category.id)
         .where(
             Transaction.user_id == user.id,
-            Transaction.is_transfer.is_(False),
+            not_a_transfer(),
             Transaction.amount < 0,
             Transaction.date >= date_from,
             Transaction.date <= date_to,

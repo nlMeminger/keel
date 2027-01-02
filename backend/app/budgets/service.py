@@ -13,6 +13,7 @@ from app.core.errors import AppError
 from app.core.money import format_usd
 from app.notifications import service as notifications_service
 from app.transactions.models import Transaction
+from app.transactions.transfer import not_a_transfer
 
 #: Percent-of-limit thresholds that create a Notification the first time they're crossed
 #: within a budget's current period (API_SPEC.md §9).
@@ -40,12 +41,12 @@ def _current_period_bounds(start_date: date) -> tuple[date, date]:
 
 
 def compute_budget_spend(db: DbSession, user: User, budget: Budget) -> Decimal:
-    """Always computed live from Transaction rows, never stored. Never counts a transaction
-    with is_transfer=true, regardless of its assigned category (SPEC.md §5)."""
+    """Always computed live from Transaction rows, never stored. Never counts a
+    transfer, so a budget for the Transfer category always shows zero (SPEC.md §5)."""
     period_start, period_end = _current_period_bounds(budget.start_date)
     stmt = select(func.coalesce(func.sum(-Transaction.amount), 0)).where(
         Transaction.user_id == user.id,
-        Transaction.is_transfer.is_(False),
+        not_a_transfer(),
         Transaction.amount < 0,
         Transaction.date >= period_start,
         Transaction.date <= period_end,

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages, type PaginatedResponse } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type Transaction = components['schemas']['TransactionPublic']
@@ -14,7 +14,6 @@ export interface TransactionFilters {
   date_from?: string
   date_to?: string
   pending?: boolean
-  transfer_status?: string
   page?: number
 }
 
@@ -31,6 +30,14 @@ export function useTransactions(filters: TransactionFilters = {}) {
   return useQuery({
     queryKey: ['transactions', filters],
     queryFn: () => apiFetch<PaginatedResponse<Transaction>>(`/transactions${buildQuery(filters)}`),
+  })
+}
+
+/** Every transaction waiting for the user to say whether it is a transfer. */
+export function useSuggestedTransfers() {
+  return useQuery({
+    queryKey: ['transactions', 'suggested-transfers'],
+    queryFn: () => fetchAllPages<Transaction>('/transactions', { transfer_status: 'suggested' }),
   })
 }
 

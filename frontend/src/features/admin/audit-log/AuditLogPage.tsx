@@ -1,10 +1,12 @@
 import { Code, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { useState } from 'react'
+import { PageControls } from '../../../components/PageControls'
 import { useAuditLog } from './api'
 
 export function AuditLogPage() {
   const [action, setAction] = useState('')
-  const { data: entries, isLoading, isError } = useAuditLog({ action })
+  const [page, setPage] = useState(1)
+  const { data: entries, isLoading, isError } = useAuditLog({ action, page })
 
   return (
     <Stack>
@@ -13,7 +15,10 @@ export function AuditLogPage() {
         label="Filter by action"
         placeholder="e.g. user.suspend"
         value={action}
-        onChange={(e) => setAction(e.target.value)}
+        onChange={(e) => {
+          setAction(e.target.value)
+          setPage(1)
+        }}
       />
       {isLoading ? (
         <Text>Loading audit log…</Text>
@@ -34,7 +39,7 @@ export function AuditLogPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {entries?.map((entry) => (
+              {entries?.data.map((entry) => (
                 <Table.Tr key={entry.id}>
                   <Table.Td>{entry.created_at}</Table.Td>
                   <Table.Td>{entry.admin_user_id}</Table.Td>
@@ -50,13 +55,14 @@ export function AuditLogPage() {
               ))}
             </Table.Tbody>
           </Table>
-          {entries?.length === 0 && (
+          {entries?.data.length === 0 && (
             <Text c="dimmed" ta="center" py="md">
               No audit log entries found.
             </Text>
           )}
         </Table.ScrollContainer>
       )}
+      {entries && <PageControls pagination={entries.pagination} onChange={setPage} />}
     </Stack>
   )
 }

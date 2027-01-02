@@ -67,4 +67,24 @@ describe('AuditLogPage', () => {
     expect(await screen.findByText('user.delete')).toBeInTheDocument()
     expect(screen.queryByText('user.suspend')).not.toBeInTheDocument()
   })
+
+  it('pages through entries and starts over when a filter changes', async () => {
+    server.use(
+      http.get('/api/v1/admin/audit-log', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({
+          data: [{ ...entry, action: `action-${page}` }],
+          pagination: { page, page_size: 25, total_count: 26, total_pages: 2 },
+        })
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText('action-1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('action-2')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Filter by action'), 'a')
+    expect(await screen.findByText('action-1')).toBeInTheDocument()
+  })
 })

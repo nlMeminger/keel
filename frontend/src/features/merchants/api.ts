@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type Merchant = components['schemas']['MerchantPublic']
@@ -10,7 +10,7 @@ export type MerchantUpdateInput = components['schemas']['MerchantUpdateRequest']
 export function useMerchants() {
   return useQuery({
     queryKey: ['merchants'],
-    queryFn: () => apiFetch<PaginatedResponse<Merchant>>('/merchants').then((r) => r.data),
+    queryFn: () => fetchAllPages<Merchant>('/merchants'),
   })
 }
 

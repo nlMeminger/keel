@@ -1,13 +1,28 @@
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.categories.models import TRANSFER_CATEGORY_NAME, Category
 from app.transactions.models import Transaction
 
 MAX_BUSINESS_DAY_OFFSET = 2
+
+
+def not_a_transfer() -> ColumnElement[bool]:
+    """Query filter for every total of spending or income: leaves out confirmed pairs and
+    anything in the Transfer category, whoever put it there (the user, a category rule or the
+    legacy import). The category alone is enough, so a transfer to an account the app doesn't
+    know about, which has no other side to pair with, can be left out too."""
+    transfer_category = select(Category.id).where(
+        Category.owner_id.is_(None), Category.primary_category == TRANSFER_CATEGORY_NAME
+    )
+    return Transaction.is_transfer.is_(False) & or_(
+        # Needed because NULL NOT IN (...) isn't true, which would drop uncategorized rows.
+        Transaction.category_id.is_(None),
+        Transaction.category_id.not_in(transfer_category),
+    )
 
 
 def _business_day_window_dates(

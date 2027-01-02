@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api-client'
 import { useJobPolling } from '../../hooks/use-job-polling'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import type { components } from '../../types/api'
 
@@ -32,7 +32,7 @@ export const BANK_HEALTH_LABEL: Record<BankHealth, string> = {
 export function useBanks() {
   return useQuery({
     queryKey: ['banks'],
-    queryFn: () => apiFetch<PaginatedResponse<Bank>>('/banks').then((r) => r.data),
+    queryFn: () => fetchAllPages<Bank>('/banks'),
   })
 }
 
