@@ -12,6 +12,7 @@ Monorepo, organized by domain (one vertical slice per resource area) rather than
 ├── LICENSE  CLA.md  CONTRIBUTING.md
 ├── docs/images/                 # README screenshots, made-up data only
 ├── docker-compose.yml
+├── scripts/switch_encryption_key.sh   # replaces ENCRYPTION_KEY, runs on the host
 ├── .gitignore
 ├── .github/workflows/ci.yml
 ├── backend/
@@ -62,6 +63,7 @@ backend/
 │       └── users_router.py  operations_router.py  plaid_stats_router.py
 │           tokens_router.py  seed_router.py  audit_router.py
 ├── scripts/bootstrap_admin.py     # first-admin CLI (ROADMAP 2.5)
+├── scripts/reencrypt_tokens.py    # re-encrypts Plaid access_tokens, run by the script above
 ├── Dockerfile
 └── .env.example
 ```

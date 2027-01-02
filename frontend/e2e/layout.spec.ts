@@ -101,6 +101,11 @@ const pages: PageCase[] = [
         await page.reload()
         await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(5)
       },
+      'custom range with dates the wrong way round': async (page) => {
+        await page.getByLabel('Time period').selectOption('custom')
+        await page.getByLabel('To', { exact: true }).fill('2020-01-01')
+        await expect(page.getByText(/^Pick a start date/)).toBeVisible()
+      },
     },
   },
   {
@@ -139,6 +144,10 @@ const pages: PageCase[] = [
         await openDialog(page, 'Add account')
         await page.getByLabel('Type').selectOption('mortgage')
         await page.getByLabel('Bank', { exact: true }).selectOption('__new__')
+      },
+      'refused reactivation': async (page) => {
+        await page.getByRole('button', { name: 'Reactivate' }).click()
+        await expect(page.getByRole('alert')).toBeVisible()
       },
     },
   },

@@ -41,6 +41,23 @@ export interface paths {
     patch: operations['update_account_api_v1_accounts__account_id__patch']
     trace?: never
   }
+  '/api/v1/accounts/{account_id}/reactivate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Reactivate Account */
+    post: operations['reactivate_account_api_v1_accounts__account_id__reactivate_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/accounts/{account_id}/balance-history': {
     parameters: {
       query?: never
@@ -3292,6 +3309,37 @@ export interface operations {
         'application/json': components['schemas']['AccountUpdateRequest']
       }
     }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Envelope_AccountPublic_']
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['HTTPValidationError']
+        }
+      }
+    }
+  }
+  reactivate_account_api_v1_accounts__account_id__reactivate_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        account_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
     responses: {
       /** @description Successful Response */
       200: {
