@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type Goal = components['schemas']['SavingsGoalPublic']
@@ -10,7 +10,7 @@ export type GoalContributionInput = components['schemas']['GoalContributionCreat
 export function useGoals() {
   return useQuery({
     queryKey: ['goals'],
-    queryFn: () => apiFetch<PaginatedResponse<Goal>>('/goals').then((r) => r.data),
+    queryFn: () => fetchAllPages<Goal>('/goals'),
   })
 }
 

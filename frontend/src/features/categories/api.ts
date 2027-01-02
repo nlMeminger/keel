@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type Category = components['schemas']['CategoryPublic']
@@ -10,8 +10,7 @@ export type CategoryUpdateInput = components['schemas']['CategoryUpdateRequest']
 export function useCategories(scope: 'system' | 'custom' | 'all' = 'all') {
   return useQuery({
     queryKey: ['categories', scope],
-    queryFn: () =>
-      apiFetch<PaginatedResponse<Category>>(`/categories?scope=${scope}`).then((r) => r.data),
+    queryFn: () => fetchAllPages<Category>('/categories', { scope }),
   })
 }
 

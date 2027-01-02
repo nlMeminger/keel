@@ -32,8 +32,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { data: user } = useMe()
   const logout = useLogout()
-  const { data: unread = [] } = useNotifications(true)
-  const hasUnread = unread.length > 0
+  const { data: unread } = useNotifications(true)
+  const hasUnread = unread !== undefined && unread.data.length > 0
 
   return (
     <AppShell

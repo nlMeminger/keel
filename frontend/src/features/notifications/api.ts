@@ -5,13 +5,13 @@ import type { components } from '../../types/api'
 
 export type Notification = components['schemas']['NotificationPublic']
 
-export function useNotifications(unreadOnly = false) {
+export function useNotifications(unreadOnly = false, page = 1) {
   return useQuery({
-    queryKey: ['notifications', unreadOnly],
+    queryKey: ['notifications', unreadOnly, page],
     queryFn: () =>
       apiFetch<PaginatedResponse<Notification>>(
-        `/notifications${unreadOnly ? '?unread_only=true' : ''}`,
-      ).then((r) => r.data),
+        `/notifications?page=${page}${unreadOnly ? '&unread_only=true' : ''}`,
+      ),
   })
 }
 

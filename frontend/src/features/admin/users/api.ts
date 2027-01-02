@@ -15,18 +15,14 @@ export const USER_STATUS_COLOR: Record<string, string> = {
   suspended: 'red',
 }
 
-export function useAdminUsers(filters: { role?: string; status?: string }) {
-  const params = new URLSearchParams()
+export function useAdminUsers(filters: { role?: string; status?: string; page: number }) {
+  const params = new URLSearchParams({ page: String(filters.page) })
   if (filters.role) params.set('role', filters.role)
   if (filters.status) params.set('status', filters.status)
-  const query = params.toString()
 
   return useQuery({
     queryKey: ['admin', 'users', filters],
-    queryFn: () =>
-      apiFetch<PaginatedResponse<AdminUser>>(`/admin/users${query ? `?${query}` : ''}`).then(
-        (r) => r.data,
-      ),
+    queryFn: () => apiFetch<PaginatedResponse<AdminUser>>(`/admin/users?${params}`),
   })
 }
 

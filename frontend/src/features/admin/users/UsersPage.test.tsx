@@ -88,4 +88,24 @@ describe('UsersPage', () => {
     expect(await screen.findByText('admin@example.com')).toBeInTheDocument()
     expect(screen.queryByText('active@example.com')).not.toBeInTheDocument()
   })
+
+  it('pages through users and starts over when a filter changes', async () => {
+    server.use(
+      http.get('/api/v1/admin/users', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({
+          data: [{ ...activeUser, name: `name-${page}` }],
+          pagination: { page, page_size: 25, total_count: 26, total_pages: 2 },
+        })
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText('name-1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('name-2')).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Role'), 'user')
+    expect(await screen.findByText('name-1')).toBeInTheDocument()
+  })
 })

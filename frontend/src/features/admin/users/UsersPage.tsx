@@ -1,6 +1,7 @@
 import { Badge, Button, Group, NativeSelect, Stack, Table, Text, Title } from '@mantine/core'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PageControls } from '../../../components/PageControls'
 import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
 import { type AdminUser, USER_STATUS_COLOR, useAdminUsers, useUpdateAdminUser } from './api'
 
@@ -24,7 +25,8 @@ function SuspendToggle({ user }: { user: AdminUser }) {
 export function UsersPage() {
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
-  const { data: users, isLoading, isError } = useAdminUsers({ role, status })
+  const [page, setPage] = useState(1)
+  const { data: users, isLoading, isError } = useAdminUsers({ role, status, page })
 
   return (
     <Stack>
@@ -33,7 +35,10 @@ export function UsersPage() {
         <NativeSelect
           label="Role"
           value={role}
-          onChange={(e) => setRole(e.target.value)}
+          onChange={(e) => {
+            setRole(e.target.value)
+            setPage(1)
+          }}
           data={[
             { value: '', label: 'All roles' },
             { value: 'user', label: 'User' },
@@ -43,7 +48,10 @@ export function UsersPage() {
         <NativeSelect
           label="Status"
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => {
+            setStatus(e.target.value)
+            setPage(1)
+          }}
           data={[
             { value: '', label: 'All statuses' },
             { value: 'active', label: 'Active' },
@@ -72,7 +80,7 @@ export function UsersPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {users?.map((user) => (
+              {users?.data.map((user) => (
                 <Table.Tr key={user.id}>
                   <Table.Td>
                     <Text component={Link} to={`/admin/users/${user.id}`} fw={500}>
@@ -95,13 +103,14 @@ export function UsersPage() {
               ))}
             </Table.Tbody>
           </Table>
-          {users?.length === 0 && (
+          {users?.data.length === 0 && (
             <Text c="dimmed" ta="center" py="md">
               No users found.
             </Text>
           )}
         </Table.ScrollContainer>
       )}
+      {users && <PageControls pagination={users.pagination} onChange={setPage} />}
     </Stack>
   )
 }
