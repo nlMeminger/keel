@@ -64,7 +64,7 @@ Update-mode (`/plaid/link-token/update`) additionally requires a Plaid-side `use
 | GET | `/accounts` | List accounts (filter: `type`, `bank_id`, `active`) |
 | GET | `/accounts/{account_id}` | Account detail |
 | POST | `/accounts` | Create a manual (non-Plaid) account. Optional `bank_id` to group it under an existing bank (manual or Plaid-linked, must belong to the caller) — optional at the API layer since plenty of callers (bulk import, test fixtures) have nothing to do with bank bookkeeping, but the account-creation UI always requires picking or creating one (see [SPEC.md §5](SPEC.md#5-data-model-notes)) |
-| PATCH | `/accounts/{account_id}` | Update account (name, type-specific fields) |
+| PATCH | `/accounts/{account_id}` | Update account (name, balance, type-specific fields). A `balance` change writes a `Metrics` row (`type=account_balance`). 403 (`plaid_linked_account`) on a `balance` change if the account is Plaid-linked — it is sync-populated, not user-editable |
 | DELETE | `/accounts/{account_id}` | Delete/deactivate an account |
 
 Type-specific detail (loan terms, mortgage schedule, student loan servicer, investment holdings) is returned as a nested object on the account detail response rather than requiring the client to know which concrete account type to query — see [SPEC.md §5](SPEC.md#5-data-model-notes).

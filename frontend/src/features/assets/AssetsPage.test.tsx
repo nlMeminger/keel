@@ -93,4 +93,57 @@ describe('AssetsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(screen.queryByText(/Family car/)).not.toBeInTheDocument())
   })
+
+  it('editing starts from the value on screen, and saving it unchanged sends nothing', async () => {
+    let value = '18000.00'
+    let saves = 0
+    server.use(
+      http.get('/api/v1/assets', () =>
+        HttpResponse.json(pageOf([{ ...asset, current_value: value }])),
+      ),
+      http.patch('/api/v1/assets/as1', () => {
+        saves++
+        return HttpResponse.json({ data: asset })
+      }),
+    )
+    const { queryClient } = renderAssetsPage()
+
+    await screen.findByText('$18,000.00')
+    value = '17000.00'
+    await queryClient.invalidateQueries()
+    await screen.findByText('$17,000.00')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Current value')).toHaveValue('$17,000.00')
+
+    // The value changes again while the form is open.
+    value = '16000.00'
+    await queryClient.invalidateQueries()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('$16,000.00')).toBeInTheDocument()
+    expect(saves).toBe(0)
+  })
+
+  it('shows why a save was refused, and not again on the next edit', async () => {
+    server.use(
+      http.get('/api/v1/assets', () => HttpResponse.json(pageOf([asset]))),
+      http.patch('/api/v1/assets/as1', () =>
+        HttpResponse.json(
+          { error: { code: 'invalid', message: 'That value is not valid.' } },
+          { status: 422 },
+        ),
+      ),
+    )
+    renderAssetsPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await userEvent.type(screen.getByLabelText('Current value'), '{Backspace}1')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That value is not valid.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Current value')).toHaveValue('$18,000.00')
+  })
 })

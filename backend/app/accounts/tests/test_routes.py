@@ -2,6 +2,10 @@ import uuid
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.orm import Session as DbSession
+
+from app.accounts.models import Account
 
 
 def _auth_headers(token: str) -> dict[str, str]:
@@ -249,3 +253,32 @@ def test_balance_history_for_another_users_account_returns_404(
         f"/api/v1/accounts/{account_id}/balance-history", headers=_auth_headers(intruder_token)
     )
     assert resp.status_code == 404
+
+
+def test_linked_accounts_balance_cannot_be_edited_but_its_name_can(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]], db: DbSession
+) -> None:
+    token, _user_id = register_and_login("linked-balance@example.com")
+    headers = _auth_headers(token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Checking", "account_type": "checking", "balance": "100.00"},
+        headers=headers,
+    ).json()["data"]["id"]
+    db.execute(
+        update(Account).where(Account.id == uuid.UUID(account_id)).values(is_plaid_linked=True)
+    )
+    db.commit()
+    url = f"/api/v1/accounts/{account_id}"
+
+    refused = client.patch(url, json={"name": "Renamed", "balance": "90.00"}, headers=headers)
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "plaid_linked_account"
+    account = client.get(url, headers=headers).json()["data"]
+    assert (account["name"], account["balance"]) == ("Checking", "100.00")
+
+    renamed = client.patch(url, json={"name": "Renamed"}, headers=headers)
+    assert renamed.status_code == 200
+    assert renamed.json()["data"]["balance"] == "100.00"
+    history = client.get(f"{url}/balance-history", headers=headers).json()["data"]
+    assert history == []

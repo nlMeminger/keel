@@ -10,9 +10,11 @@ export function renderWithProviders(ui: ReactElement) {
   // retry: false — an error-state test would otherwise need to outlast React Query's default
   // 3-attempt exponential backoff before the query actually settles into `isError`.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <MantineProvider theme={theme}>
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
     </MantineProvider>,
   )
+  // Lets a test refetch data the way the app does in the background.
+  return { ...view, queryClient }
 }
