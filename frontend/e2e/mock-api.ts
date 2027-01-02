@@ -116,7 +116,11 @@ const transaction = (id: string, description: string): Schemas['TransactionPubli
   transfer_status: 'suggested',
   ...stamps,
 })
-const transactions = [transaction('name', LONG_NAME), transaction('word', LONG_WORD)]
+const transactions = [
+  transaction('name', LONG_NAME),
+  // Not a transfer, so its category can be changed.
+  { ...transaction('word', LONG_WORD), is_transfer: false },
+]
 
 const budget = (id: string, category_id: string | null): Schemas['BudgetPublic'] => ({
   id,

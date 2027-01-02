@@ -21,6 +21,9 @@ window.ResizeObserver ??= class ResizeObserver {
   disconnect() {}
 }
 
+// jsdom has no scrollIntoView; Mantine's Select calls it when its list opens.
+Element.prototype.scrollIntoView ??= () => {}
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())

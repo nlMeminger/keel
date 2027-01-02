@@ -5,6 +5,8 @@ import {
   Modal,
   NativeSelect,
   Paper,
+  Select,
+  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -17,7 +19,7 @@ import { IconArrowsExchange, IconArrowsLeftRight } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
-import { useCategories } from '../categories/api'
+import { type Category, useCategories } from '../categories/api'
 import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { PageControls } from '../../components/PageControls'
@@ -175,12 +177,56 @@ function SuggestedTransfers() {
   )
 }
 
-function TransactionRow({
+/** A transaction's category, saved as soon as another one is picked. */
+function CategoryPicker({
   transaction,
-  categoryName,
+  categories,
 }: {
   transaction: Transaction
-  categoryName: string
+  categories: Category[] | undefined
+}) {
+  const updateTransaction = useUpdateTransaction()
+
+  // A confirmed transfer stays out of every total whatever its category, so a change here would
+  // look as if it made the transaction count again.
+  if (transaction.is_transfer) {
+    const category = categories?.find((c) => c.id === transaction.category_id)
+    return <Text size="sm">{category?.primary_category}</Text>
+  }
+
+  // The new choice shows while it saves. If saving fails, the stored one comes back.
+  const categoryId = updateTransaction.isPending
+    ? updateTransaction.variables.input.category_id
+    : transaction.category_id
+
+  return (
+    // Not a NativeSelect: with those, arrow keys can change the value, and so save, at every step.
+    <Select
+      size="xs"
+      aria-label={`Category for ${transaction.description}`}
+      allowDeselect={false}
+      // The list is wider than the field, so longer names fit.
+      comboboxProps={{ width: 260, position: 'bottom-start' }}
+      disabled={!categories || updateTransaction.isPending}
+      value={categoryId ?? ''}
+      onChange={(value) =>
+        updateTransaction.mutate({ id: transaction.id, input: { category_id: value || null } })
+      }
+      data={[
+        { value: '', label: 'Uncategorized' },
+        ...(categories ?? []).map((c) => ({ value: c.id, label: c.primary_category })),
+      ]}
+      error={updateTransaction.isError && `Could not save: ${updateTransaction.error.message}`}
+    />
+  )
+}
+
+function TransactionRow({
+  transaction,
+  categories,
+}: {
+  transaction: Transaction
+  categories: Category[] | undefined
 }) {
   const updateTransaction = useUpdateTransaction()
   const deleteTransaction = useDeleteTransaction()
@@ -207,13 +253,11 @@ function TransactionRow({
           >
             <IconArrowsLeftRight size={13} />
           </ThemeIcon>
-          <span>
-            {transaction.description}{' '}
-            <Text component="span" c="dimmed" size="sm">
-              ({categoryName})
-            </Text>
-          </span>
+          <span>{transaction.description}</span>
         </Group>
+      </Table.Td>
+      <Table.Td miw={180}>
+        <CategoryPicker transaction={transaction} categories={categories} />
       </Table.Td>
       <Table.Td c={Number(transaction.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR} fw={600}>
         {formatCurrency(transaction.amount)}
@@ -272,7 +316,6 @@ export function TransactionsPage() {
   })
 
   const { data, isLoading, isLoadingError, refetch } = useTransactions(filters)
-  const categoryNames = new Map((categories ?? []).map((c) => [c.id, c.primary_category]))
 
   function updateFilter(patch: Partial<TransactionFilters>) {
     setFilters((prev) => ({ ...prev, ...patch, page: 1 }))
@@ -289,7 +332,7 @@ export function TransactionsPage() {
           <Title order={2} size="h4">
             Filters
           </Title>
-          <Group grow>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
             <NativeSelect
               label="Filter by account"
               value={filters.account_id ?? ''}
@@ -299,12 +342,21 @@ export function TransactionsPage() {
                 ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
               ]}
             />
+            <NativeSelect
+              label="Filter by category"
+              value={filters.category_id ?? ''}
+              onChange={(e) => updateFilter({ category_id: e.target.value || undefined })}
+              data={[
+                { value: '', label: 'All categories' },
+                ...(categories ?? []).map((c) => ({ value: c.id, label: c.primary_category })),
+              ]}
+            />
             <TextInput
               label="Description contains"
               value={filters.description ?? ''}
               onChange={(e) => updateFilter({ description: e.target.value || undefined })}
             />
-          </Group>
+          </SimpleGrid>
         </Stack>
       </Paper>
 
@@ -317,12 +369,13 @@ export function TransactionsPage() {
         <Text>Loading transactions…</Text>
       ) : (
         <>
-          <Table.ScrollContainer minWidth={700}>
+          <Table.ScrollContainer minWidth={880}>
             <Table verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Date</Table.Th>
                   <Table.Th>Description</Table.Th>
+                  <Table.Th>Category</Table.Th>
                   <Table.Th>Amount</Table.Th>
                   <Table.Th>Status</Table.Th>
                   <Table.Th>Notes</Table.Th>
@@ -331,13 +384,7 @@ export function TransactionsPage() {
               </Table.Thead>
               <Table.Tbody>
                 {data.data.map((txn) => (
-                  <TransactionRow
-                    key={txn.id}
-                    transaction={txn}
-                    categoryName={
-                      txn.category_id ? (categoryNames.get(txn.category_id) ?? '') : 'none'
-                    }
-                  />
+                  <TransactionRow key={txn.id} transaction={txn} categories={categories} />
                 ))}
               </Table.Tbody>
             </Table>

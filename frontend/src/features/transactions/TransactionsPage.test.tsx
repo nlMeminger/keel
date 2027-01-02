@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router-dom'
@@ -73,14 +73,94 @@ function setupBaseHandlers(transactions: object[], suggested: object[] = []) {
   )
 }
 
+/** Picks from an open category list. jsdom does no layout, so Mantine takes the list for
+ * off screen and hides it, hence `hidden`. */
+async function pickCategory(name: string) {
+  const list = await screen.findByRole('listbox', { hidden: true })
+  await userEvent.click(within(list).getByRole('option', { name, hidden: true }))
+}
+
 describe('TransactionsPage', () => {
   it('lists transactions with resolved category name', async () => {
     setupBaseHandlers([txn])
     renderTransactionsPage()
 
     expect(await screen.findByText(/Groceries run/)).toBeInTheDocument()
-    expect(screen.getByText(/\(Groceries\)/)).toBeInTheDocument()
+    const category = screen.getByRole('combobox', { name: 'Category for Groceries run' })
+    await waitFor(() => expect(category).toHaveValue('Groceries'))
     expect(screen.getByText('-$45.00')).toBeInTheDocument()
+  })
+
+  it('finds transactions by category and moves one to another category', async () => {
+    const transfer = { ...groceries, id: 'cat2', primary_category: 'Transfer' }
+    let categoryId: string | null = 'cat2'
+    server.use(
+      http.get('/api/v1/accounts', () => HttpResponse.json(pageOf([account]))),
+      http.get('/api/v1/categories', () => HttpResponse.json(pageOf([groceries, transfer]))),
+      http.get('/api/v1/transactions', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        const filter = params.get('category_id')
+        const shown = !params.has('transfer_status') && (!filter || filter === categoryId)
+        return HttpResponse.json(pageOf(shown ? [{ ...txn, category_id: categoryId }] : []))
+      }),
+      http.patch('/api/v1/transactions/t1', async ({ request }) => {
+        const body = (await request.json()) as { category_id: string | null }
+        categoryId = body.category_id
+        return HttpResponse.json({ data: { ...txn, category_id: categoryId } })
+      }),
+    )
+    const { queryClient } = renderTransactionsPage()
+    queryClient.setQueryData(['reports', 'cash-flow'], [])
+    queryClient.setQueryData(['budgets'], [])
+    queryClient.setQueryData(['dashboard-summary'], {})
+    const picker = { name: 'Category for Groceries run' }
+
+    await screen.findByRole('option', { name: 'Transfer' })
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), 'cat2')
+    await userEvent.click(await screen.findByRole('combobox', picker))
+    await pickCategory('Groceries')
+
+    // It no longer matches the filter, and every total is out of date.
+    await waitFor(() => expect(screen.queryByRole('combobox', picker)).not.toBeInTheDocument())
+    expect(categoryId).toBe('cat1')
+    for (const key of [['reports', 'cash-flow'], ['budgets'], ['dashboard-summary']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    }
+
+    await userEvent.selectOptions(screen.getByLabelText('Filter by category'), '')
+    await userEvent.click(await screen.findByRole('combobox', picker))
+    await pickCategory('Uncategorized')
+    await waitFor(() => expect(screen.getByRole('combobox', picker)).toHaveValue('Uncategorized'))
+    expect(categoryId).toBeNull()
+  })
+
+  it('keeps the old category and says why when a change is refused', async () => {
+    setupBaseHandlers([txn])
+    server.use(
+      http.patch('/api/v1/transactions/t1', () =>
+        HttpResponse.json(
+          { error: { code: 'not_found', message: 'Category not found.' } },
+          { status: 404 },
+        ),
+      ),
+    )
+    renderTransactionsPage()
+
+    const picker = await screen.findByRole('combobox', { name: 'Category for Groceries run' })
+    await waitFor(() => expect(picker).toHaveValue('Groceries'))
+    await userEvent.click(picker)
+    await pickCategory('Uncategorized')
+
+    expect(await screen.findByText('Could not save: Category not found.')).toBeInTheDocument()
+    expect(picker).toHaveValue('Groceries')
+  })
+
+  it('does not offer to change the category of a confirmed transfer', async () => {
+    setupBaseHandlers([{ ...txn, is_transfer: true, transfer_status: 'confirmed' }])
+    renderTransactionsPage()
+
+    expect(await screen.findByText('Groceries run')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /^Category for/ })).not.toBeInTheDocument()
   })
 
   it('shows suggested transfers with confirm/reject controls', async () => {
