@@ -128,3 +128,22 @@ def deactivate_account(db: DbSession, user: User, account_id: uuid.UUID) -> None
         # It is no longer offered for matching, so it must not keep its bank waiting for an answer.
         account.awaiting_match = False
     db.commit()
+
+
+def reactivate_account(db: DbSession, user: User, account_id: uuid.UUID) -> Account:
+    """Undoes deactivate_account. Does nothing to an account that is already active.
+
+    A linked account left behind by unlinking its bank has no connection to update it any more, so
+    it is refused. It comes back by linking the bank again and matching it (app.banks.relink)."""
+    account = get_account(db, user, account_id)
+    if account.is_active:
+        return account
+    if account.is_plaid_linked and account.bank_id is None:
+        raise AppError(
+            409, "bank_unlinked", "Link this account's bank again to turn the account back on."
+        )
+    account.is_active = True
+    account.inactive_since = None
+    db.commit()
+    db.refresh(account)
+    return account

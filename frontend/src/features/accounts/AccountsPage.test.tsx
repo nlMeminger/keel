@@ -242,6 +242,68 @@ describe('AccountsPage', () => {
     await waitFor(() => expect(screen.queryByText(/Checking/)).not.toBeInTheDocument())
   })
 
+  describe('deactivated accounts', () => {
+    /** Serves one deactivated account until it is reactivated, then shows the deactivated list. */
+    async function showDeactivated(account: object) {
+      let active = false
+      server.use(
+        http.get('/api/v1/accounts', ({ request }) => {
+          const matches = new URL(request.url).searchParams.get('active') === String(active)
+          return HttpResponse.json({
+            data: matches ? [{ ...baseAccount, ...account, is_active: active }] : [],
+            pagination: { page: 1, page_size: 25, total_count: matches ? 1 : 0, total_pages: 1 },
+          })
+        }),
+        http.post('/api/v1/accounts/a1/reactivate', () => {
+          active = true
+          return HttpResponse.json({ data: { ...baseAccount, ...account } })
+        }),
+      )
+      renderAccountsPage()
+      await userEvent.click(screen.getByLabelText('Show deactivated accounts only'))
+      await screen.findByText('Checking')
+    }
+
+    it('reactivating one moves it back to the active list', async () => {
+      await showDeactivated({ is_plaid_linked: true })
+      expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }))
+
+      await waitFor(() => expect(screen.queryByText('Checking')).not.toBeInTheDocument())
+      await userEvent.click(screen.getByLabelText('Show deactivated accounts only'))
+      expect(await screen.findByText('Checking')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Reactivate' })).not.toBeInTheDocument()
+    })
+
+    it('shows why reactivating failed', async () => {
+      await showDeactivated({})
+      server.use(
+        http.post('/api/v1/accounts/a1/reactivate', () =>
+          HttpResponse.json(
+            { error: { code: 'bank_unlinked', message: "Link this account's bank again." } },
+            { status: 409 },
+          ),
+        ),
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Link this account's bank again.")
+      expect(screen.getByText('Checking')).toBeInTheDocument()
+    })
+
+    it('points to the banks page instead when the bank was unlinked', async () => {
+      await showDeactivated({ is_plaid_linked: true, bank_id: null })
+
+      expect(screen.queryByRole('button', { name: 'Reactivate' })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Link the bank again' })).toHaveAttribute(
+        'href',
+        '/banks',
+      )
+    })
+  })
+
   describe('editing', () => {
     /** Serves one account and applies saves to it, recording what each save sent. */
     function serveAccount(account: typeof baseAccount) {
