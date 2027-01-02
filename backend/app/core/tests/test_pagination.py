@@ -45,3 +45,16 @@ def test_paginate_on_empty_table_returns_one_total_page_not_zero(db: DbSession) 
     assert rows == []
     assert meta.total_count == 0
     assert meta.total_pages == 1
+
+
+def test_paginate_puts_rows_that_tie_on_the_order_on_exactly_one_page(db: DbSession) -> None:
+    # One transaction, so every row has the same created_at.
+    _seed_jobs(db, 7)
+    stmt = select(Job).order_by(Job.created_at)
+
+    paged_ids = []
+    for page in (1, 2, 3):
+        rows, _ = paginate(db, stmt, page=page, page_size=3)
+        paged_ids += [job.id for job in rows]
+
+    assert paged_ids == sorted(db.scalars(select(Job.id)))
