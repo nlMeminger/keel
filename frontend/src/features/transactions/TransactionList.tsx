@@ -5,7 +5,7 @@ import { LoadError } from '../../components/LoadError'
 import { PageControls } from '../../components/PageControls'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
-import { useCategories } from '../categories/api'
+import { type Category, useCategories } from '../categories/api'
 import {
   type Transaction,
   type TransactionFilters,
@@ -13,14 +13,15 @@ import {
   useTransactions,
   useUpdateTransaction,
 } from './api'
+import { CategoryPicker } from './CategoryPicker'
 
 function TransactionRow({
   transaction,
-  categoryName,
+  categories,
   canDelete,
 }: {
   transaction: Transaction
-  categoryName: string
+  categories: Category[] | undefined
   canDelete: boolean
 }) {
   const updateTransaction = useUpdateTransaction()
@@ -48,13 +49,11 @@ function TransactionRow({
           >
             <IconArrowsLeftRight size={13} />
           </ThemeIcon>
-          <span>
-            {transaction.description}{' '}
-            <Text component="span" c="dimmed" size="sm">
-              ({categoryName})
-            </Text>
-          </span>
+          <span>{transaction.description}</span>
         </Group>
+      </Table.Td>
+      <Table.Td miw={180}>
+        <CategoryPicker transaction={transaction} categories={categories} />
       </Table.Td>
       <Table.Td c={Number(transaction.amount) < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR} fw={600}>
         {formatCurrency(transaction.amount)}
@@ -119,19 +118,19 @@ export function TransactionList({
 }) {
   const { data: categories } = useCategories('all')
   const { data, isLoading, isLoadingError, refetch } = useTransactions(filters)
-  const categoryNames = new Map((categories ?? []).map((c) => [c.id, c.primary_category]))
 
   if (isLoadingError) return <LoadError what="transactions" onRetry={refetch} />
   if (isLoading || !data) return <Text>Loading transactions…</Text>
 
   return (
     <>
-      <Table.ScrollContainer minWidth={700}>
+      <Table.ScrollContainer minWidth={880}>
         <Table verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Date</Table.Th>
               <Table.Th>Description</Table.Th>
+              <Table.Th>Category</Table.Th>
               <Table.Th>Amount</Table.Th>
               <Table.Th>Status</Table.Th>
               <Table.Th>Notes</Table.Th>
@@ -143,7 +142,7 @@ export function TransactionList({
               <TransactionRow
                 key={txn.id}
                 transaction={txn}
-                categoryName={txn.category_id ? (categoryNames.get(txn.category_id) ?? '') : 'none'}
+                categories={categories}
                 canDelete={canDelete}
               />
             ))}

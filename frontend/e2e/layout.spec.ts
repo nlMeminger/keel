@@ -213,6 +213,15 @@ const pages: PageCase[] = [
           .getByRole('button', { name: /^Notes:/ })
           .first()
           .click(),
+      'picking a category': async (page) => {
+        await page.getByRole('combobox', { name: /^Category for/ }).click()
+        await expect(page.getByRole('listbox')).toBeVisible()
+      },
+      'category change refused': async (page) => {
+        await page.getByRole('combobox', { name: /^Category for/ }).click()
+        await page.getByRole('option', { name: 'Uncategorized' }).click()
+        await expect(page.getByText(/^Could not save/)).toBeVisible()
+      },
     },
   },
   {
@@ -256,7 +265,7 @@ async function openPage(page: Page, { route, url, heading }: PageCase) {
 /** iOS Safari zooms in, and stays zoomed, when a field with text under 16px gets focus. */
 async function expectNoZoomingFields(page: Page) {
   const sizes = await page
-    .locator('input:not([type=checkbox]), select, textarea')
+    .locator('input:not([type=checkbox], [type=hidden]), select, textarea')
     .evaluateAll((fields) => fields.map((field) => parseFloat(getComputedStyle(field).fontSize)))
   expect(sizes.filter((size) => size < 16)).toEqual([])
 }

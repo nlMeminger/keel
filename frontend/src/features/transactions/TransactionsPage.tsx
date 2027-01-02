@@ -4,6 +4,7 @@ import {
   Group,
   NativeSelect,
   Paper,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
@@ -15,6 +16,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { formatCurrency } from '../../lib/format-currency'
 import { useAccounts } from '../accounts/api'
+import { useCategories } from '../categories/api'
 import { type TransactionFilters, useSuggestedTransfers, useUpdateTransaction } from './api'
 import { CreateTransactionForm } from './CreateTransactionForm'
 import { TransactionList } from './TransactionList'
@@ -74,6 +76,7 @@ function SuggestedTransfers() {
 
 export function TransactionsPage() {
   const { data: accounts } = useAccounts({ active: true })
+  const { data: categories } = useCategories('all')
   const [searchParams] = useSearchParams()
   const [filters, setFilters] = useState<TransactionFilters>({
     page: 1,
@@ -95,7 +98,7 @@ export function TransactionsPage() {
           <Title order={2} size="h4">
             Filters
           </Title>
-          <Group grow>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
             <NativeSelect
               label="Filter by account"
               value={filters.account_id ?? ''}
@@ -105,12 +108,21 @@ export function TransactionsPage() {
                 ...(accounts ?? []).map((account) => ({ value: account.id, label: account.name })),
               ]}
             />
+            <NativeSelect
+              label="Filter by category"
+              value={filters.category_id ?? ''}
+              onChange={(e) => updateFilter({ category_id: e.target.value || undefined })}
+              data={[
+                { value: '', label: 'All categories' },
+                ...(categories ?? []).map((c) => ({ value: c.id, label: c.primary_category })),
+              ]}
+            />
             <TextInput
               label="Description contains"
               value={filters.description ?? ''}
               onChange={(e) => updateFilter({ description: e.target.value || undefined })}
             />
-          </Group>
+          </SimpleGrid>
         </Stack>
       </Paper>
 

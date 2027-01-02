@@ -239,7 +239,7 @@ def test_update_can_clear_category_to_null_vs_leave_untouched(
     assert patch2.json()["data"]["notes"] == "a note"
 
 
-def test_create_rejects_another_users_category(
+def test_create_and_update_reject_another_users_category(
     client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
 ) -> None:
     owner_token, _owner_id = register_and_login("txn-cat-owner@example.com")
@@ -262,6 +262,18 @@ def test_create_rejects_another_users_category(
             "description": "x",
             "date": "2026-01-01",
         },
+        headers=_auth_headers(intruder_token),
+    )
+    assert resp.status_code == 404
+
+    own_txn = client.post(
+        "/api/v1/transactions",
+        json={"account_id": account_id, "amount": "-1", "description": "x", "date": "2026-01-01"},
+        headers=_auth_headers(intruder_token),
+    ).json()["data"]
+    resp = client.patch(
+        f"/api/v1/transactions/{own_txn['id']}",
+        json={"category_id": category_id},
         headers=_auth_headers(intruder_token),
     )
     assert resp.status_code == 404

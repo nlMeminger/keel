@@ -62,8 +62,14 @@ export function useUpdateTransaction() {
         body: JSON.stringify(input),
       }),
     // Confirming/rejecting a transfer updates the PAIRED transaction too, which this
-    // response doesn't include — invalidate the whole list rather than setQueryData.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    // response doesn't include — invalidate the whole list rather than setQueryData. The
+    // category and the transfer status also decide what counts in these totals.
+    onSuccess: () =>
+      Promise.all(
+        ['transactions', 'budgets', 'reports', 'dashboard-summary'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
   })
 }
 
