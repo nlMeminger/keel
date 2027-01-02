@@ -1,6 +1,7 @@
 import { Button, Group, Modal, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import {
   type Merchant,
   useCreateMerchant,
@@ -117,13 +118,15 @@ function MerchantRow({ merchant }: { merchant: Merchant }) {
 }
 
 export function MerchantsPage() {
-  const { data: merchants, isLoading } = useMerchants()
+  const { data: merchants, isLoading, isLoadingError, refetch } = useMerchants()
 
   return (
     <Stack>
       <Title order={1}>Merchants</Title>
       <CreateMerchantForm />
-      {isLoading || !merchants ? (
+      {isLoadingError ? (
+        <LoadError what="merchants" onRetry={refetch} />
+      ) : isLoading || !merchants ? (
         <Text>Loading merchants…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

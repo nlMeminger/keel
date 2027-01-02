@@ -14,6 +14,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { useJobPolling } from '../../hooks/use-job-polling'
 import { formatCurrency } from '../../lib/format-currency'
@@ -186,7 +187,7 @@ function ApplyRulesSection() {
 
 export function CategoryRulesPage() {
   const { data: categories } = useCategories('all')
-  const { data: rules, isLoading } = useCategoryRules()
+  const { data: rules, isLoading, isLoadingError, refetch } = useCategoryRules()
   const categoryNames = new Map((categories ?? []).map((c) => [c.id, c.primary_category]))
 
   return (
@@ -194,7 +195,9 @@ export function CategoryRulesPage() {
       <Title order={1}>Category rules</Title>
       <CreateRuleForm />
       <ApplyRulesSection />
-      {isLoading || !rules ? (
+      {isLoadingError ? (
+        <LoadError what="category rules" onRetry={refetch} />
+      ) : isLoading || !rules ? (
         <Text>Loading category rules…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

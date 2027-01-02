@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconTarget } from '@tabler/icons-react'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
@@ -137,13 +138,15 @@ function GoalRow({ goal }: { goal: Goal }) {
 }
 
 export function GoalsPage() {
-  const { data: goals, isLoading } = useGoals()
+  const { data: goals, isLoading, isLoadingError, refetch } = useGoals()
 
   return (
     <Stack>
       <Title order={1}>Savings goals</Title>
       <CreateGoalForm />
-      {isLoading || !goals ? (
+      {isLoadingError ? (
+        <LoadError what="goals" onRetry={refetch} />
+      ) : isLoading || !goals ? (
         <Text>Loading goals…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

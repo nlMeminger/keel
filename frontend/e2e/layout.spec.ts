@@ -92,7 +92,17 @@ const pages: PageCase[] = [
       },
     },
   },
-  { route: '/reports', heading: 'Reports' },
+  {
+    route: '/reports',
+    heading: 'Reports',
+    states: {
+      'every section failed to load': async (page) => {
+        await page.route('**/api/v1/reports/**', (route) => route.fulfill({ status: 500 }))
+        await page.reload()
+        await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(5)
+      },
+    },
+  },
   {
     route: '/banks',
     heading: 'Banks',

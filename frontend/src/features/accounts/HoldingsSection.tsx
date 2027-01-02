@@ -1,5 +1,6 @@
 import { Button, Group, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
@@ -79,7 +80,7 @@ function HoldingRow({ holding, accountId }: { holding: Holding; accountId: strin
 }
 
 export function HoldingsSection({ accountId }: { accountId: string }) {
-  const { data: holdings, isLoading } = useHoldings(accountId)
+  const { data: holdings, isLoading, isLoadingError, refetch } = useHoldings(accountId)
   const createHolding = useCreateHolding(accountId)
 
   const [symbol, setSymbol] = useState('')
@@ -142,7 +143,9 @@ export function HoldingsSection({ accountId }: { accountId: string }) {
             : 'Failed to add holding.'}
         </Text>
       )}
-      {isLoading || !holdings ? (
+      {isLoadingError ? (
+        <LoadError what="holdings" onRetry={refetch} />
+      ) : isLoading || !holdings ? (
         <Text>Loading holdings…</Text>
       ) : (
         <Stack gap="xs">

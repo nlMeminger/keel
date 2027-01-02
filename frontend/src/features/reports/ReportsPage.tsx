@@ -1,4 +1,5 @@
 import { Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import { LoadError } from '../../components/LoadError'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
@@ -21,7 +22,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function NetWorthHistorySection() {
-  const { data, isLoading } = useNetWorthHistory()
+  const { data, isLoading, isLoadingError, refetch } = useNetWorthHistory()
+  if (isLoadingError) return <LoadError what="net worth history" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   if (data.length === 0) return <Text c="dimmed">No history yet.</Text>
   return (
@@ -47,7 +49,8 @@ function NetWorthHistorySection() {
 }
 
 function CashFlowSection() {
-  const { data, isLoading } = useCashFlow()
+  const { data, isLoading, isLoadingError, refetch } = useCashFlow()
+  if (isLoadingError) return <LoadError what="cash flow" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   if (data.length === 0) return <Text c="dimmed">No activity yet.</Text>
   return (
@@ -77,7 +80,8 @@ function CashFlowSection() {
 }
 
 function SpendingByCategorySection() {
-  const { data, isLoading } = useSpendingByCategory()
+  const { data, isLoading, isLoadingError, refetch } = useSpendingByCategory()
+  if (isLoadingError) return <LoadError what="spending by category" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   if (data.length === 0) return <Text c="dimmed">No spending this month yet.</Text>
   return (
@@ -103,7 +107,8 @@ function SpendingByCategorySection() {
 }
 
 function CreditHealthSection() {
-  const { data, isLoading } = useCreditHealth()
+  const { data, isLoading, isLoadingError, refetch } = useCreditHealth()
+  if (isLoadingError) return <LoadError what="credit health" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   return (
     <Stack gap="md">
@@ -126,7 +131,11 @@ function CreditHealthSection() {
                   <Table.Td>{row.name}</Table.Td>
                   <Table.Td>{formatCurrency(row.balance)}</Table.Td>
                   <Table.Td>{formatCurrency(row.credit_limit)}</Table.Td>
-                  <Table.Td>{Math.round(Number(row.utilization) * 100)}%</Table.Td>
+                  <Table.Td>
+                    {row.utilization === null
+                      ? '—'
+                      : `${Math.round(Number(row.utilization) * 100)}%`}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -165,7 +174,8 @@ function CreditHealthSection() {
 }
 
 function InvestmentsSection() {
-  const { data, isLoading } = useInvestments()
+  const { data, isLoading, isLoadingError, refetch } = useInvestments()
+  if (isLoadingError) return <LoadError what="investments" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   if (data.length === 0) return <Text c="dimmed">No holdings yet.</Text>
   return (
