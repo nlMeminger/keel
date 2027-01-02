@@ -132,8 +132,8 @@ const transaction = (id: string, description: string): Schemas['TransactionPubli
 })
 const transactions = [
   transaction('name', LONG_NAME),
-  // Not a transfer, so its category can be changed.
-  { ...transaction('word', LONG_WORD), is_transfer: false },
+  // Not a transfer, so its category can be changed, and on a manual account, so it can be deleted.
+  { ...transaction('word', LONG_WORD), is_transfer: false, account_id: 'manual' },
 ]
 
 const budget = (id: string, category_id: string | null): Schemas['BudgetPublic'] => ({

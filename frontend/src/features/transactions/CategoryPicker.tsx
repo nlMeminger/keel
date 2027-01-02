@@ -13,7 +13,7 @@ export function CategoryPicker({
   const updateTransaction = useUpdateTransaction()
 
   // A confirmed transfer stays out of every total whatever its category, so a change here would
-  // look as if it made the transaction count again.
+  // look as if it made the transaction count again. "Undo transfer" on the row does that.
   if (transaction.is_transfer) {
     const category = categories?.find((c) => c.id === transaction.category_id)
     return <Text size="sm">{category?.primary_category}</Text>
