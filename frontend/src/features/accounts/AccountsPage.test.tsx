@@ -241,4 +241,114 @@ describe('AccountsPage', () => {
 
     await waitFor(() => expect(screen.queryByText(/Checking/)).not.toBeInTheDocument())
   })
+
+  describe('editing', () => {
+    /** Serves one account and applies saves to it, recording what each save sent. */
+    function serveAccount(account: typeof baseAccount) {
+      const state = { account, saves: [] as unknown[] }
+      server.use(
+        http.get('/api/v1/accounts', () =>
+          HttpResponse.json({
+            data: [state.account],
+            pagination: { page: 1, page_size: 25, total_count: 1, total_pages: 1 },
+          }),
+        ),
+        http.patch('/api/v1/accounts/a1', async ({ request }) => {
+          const body = (await request.json()) as Partial<typeof baseAccount>
+          state.saves.push(body)
+          state.account = { ...state.account, ...body }
+          return HttpResponse.json({ data: state.account })
+        }),
+      )
+      return state
+    }
+
+    async function rename(name: string) {
+      const input = screen.getByLabelText('Account name')
+      await userEvent.clear(input)
+      await userEvent.type(input, name)
+    }
+
+    it('renaming sends only the name', async () => {
+      const state = serveAccount(baseAccount)
+      renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      await rename('Everyday')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByText('Everyday')).toBeInTheDocument()
+      expect(state.saves).toEqual([{ name: 'Everyday' }])
+    })
+
+    it('changing the balance sends only the balance', async () => {
+      const state = serveAccount(baseAccount)
+      renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      await userEvent.clear(screen.getByLabelText('Account balance'))
+      await userEvent.type(screen.getByLabelText('Account balance'), '250')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(state.saves).toEqual([{ balance: '250' }]))
+    })
+
+    it('starts from the values on screen each time, not ones typed or loaded earlier', async () => {
+      const state = serveAccount(baseAccount)
+      const { queryClient } = renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      await rename('Abandoned')
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      state.account = { ...baseAccount, balance: '175.00' }
+      await queryClient.invalidateQueries()
+      await screen.findByText('$175.00', { selector: 'li *' })
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+      expect(screen.getByLabelText('Account name')).toHaveValue('Checking')
+      expect(screen.getByLabelText('Account balance')).toHaveValue('$175.00')
+    })
+
+    it('a balance that changes while the form is open is not put back', async () => {
+      const state = serveAccount(baseAccount)
+      const { queryClient } = renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      state.account = { ...baseAccount, balance: '175.00' }
+      await queryClient.invalidateQueries()
+      await rename('Everyday')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(state.saves).toEqual([{ name: 'Everyday' }]))
+    })
+
+    it('a linked account has no balance field', async () => {
+      serveAccount({ ...baseAccount, is_plaid_linked: true })
+      renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+
+      expect(screen.getByLabelText('Account name')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Account balance')).not.toBeInTheDocument()
+    })
+
+    it('shows why a save was refused', async () => {
+      serveAccount(baseAccount)
+      server.use(
+        http.patch('/api/v1/accounts/a1', () =>
+          HttpResponse.json(
+            { error: { code: 'plaid_linked_account', message: 'Not allowed here.' } },
+            { status: 403 },
+          ),
+        ),
+      )
+      renderAccountsPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      await rename('Everyday')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed here.')
+    })
+  })
 })

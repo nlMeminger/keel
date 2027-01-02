@@ -14,6 +14,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
 import { MoneyInput } from '../../components/MoneyInput'
+import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
 import { type Asset, useAssets, useCreateAsset, useDeleteAsset, useUpdateAsset } from './api'
 
@@ -71,8 +72,23 @@ function AssetRow({ asset }: { asset: Asset }) {
   const deleteAsset = useDeleteAsset()
   const [editing, setEditing] = useState(false)
   const [currentValue, setCurrentValue] = useState(asset.current_value)
+  // The value when Edit was opened: `asset` itself can be refreshed while editing.
+  const [originalValue, setOriginalValue] = useState(asset.current_value)
 
+  /** Starts from the value on screen, without an error left over from an earlier try. */
+  function handleEdit() {
+    setCurrentValue(asset.current_value)
+    setOriginalValue(asset.current_value)
+    updateAsset.reset()
+    setEditing(true)
+  }
+
+  /** Saves only if the user changed the value, so one updated elsewhere isn't put back. */
   function handleSave() {
+    if (currentValue !== '' && Number(currentValue) === Number(originalValue)) {
+      setEditing(false)
+      return
+    }
     updateAsset.mutate(
       { id: asset.id, input: { current_value: currentValue } },
       { onSuccess: () => setEditing(false) },
@@ -89,7 +105,12 @@ function AssetRow({ asset }: { asset: Asset }) {
           <Text fw={500}>{asset.name}</Text>
           <Badge variant="light">{asset.asset_type}</Badge>
           {editing ? (
-            <MoneyInput size="xs" value={currentValue} onChange={setCurrentValue} />
+            <MoneyInput
+              size="xs"
+              aria-label="Current value"
+              value={currentValue}
+              onChange={setCurrentValue}
+            />
           ) : (
             <Text c="dimmed">{formatCurrency(asset.current_value)}</Text>
           )}
@@ -105,7 +126,7 @@ function AssetRow({ asset }: { asset: Asset }) {
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="subtle" onClick={handleEdit}>
               Edit
             </Button>
           )}
@@ -120,6 +141,13 @@ function AssetRow({ asset }: { asset: Asset }) {
           </Button>
         </Group>
       </Group>
+      {editing && updateAsset.isError && (
+        <Text role="alert" c="red" size="sm" mt="xs" style={{ overflowWrap: 'anywhere' }}>
+          {updateAsset.error instanceof ApiError
+            ? updateAsset.error.message
+            : 'Failed to save the asset.'}
+        </Text>
+      )}
     </Paper>
   )
 }

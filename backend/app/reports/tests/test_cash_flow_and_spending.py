@@ -1,5 +1,7 @@
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
@@ -117,3 +119,58 @@ def test_spending_by_category_totals_match_hand_computation_and_exclude_confirme
 def test_reports_require_auth(client: TestClient) -> None:
     assert client.get("/api/v1/reports/cash-flow").status_code == 401
     assert client.get("/api/v1/reports/spending-by-category").status_code == 401
+
+
+def test_transfer_category_is_left_out_of_every_total_without_a_confirmed_pair(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    """Whether chosen by hand or by a category rule, in reports and budgets alike. Uncategorized
+    transactions and a custom category that happens to be called Transfer still count."""
+    token, _user_id = register_and_login("transfer-category@example.com")
+    headers = _auth_headers(token)
+    account = _create_account(client, token)
+    system_categories = client.get(
+        "/api/v1/categories", params={"scope": "system", "page_size": 200}, headers=headers
+    ).json()["data"]
+    transfer_id = next(c["id"] for c in system_categories if c["primary_category"] == "Transfer")
+    custom_id = client.post(
+        "/api/v1/categories", json={"primary_category": "Transfer"}, headers=headers
+    ).json()["data"]["id"]
+    budget = {"amount_limit": "1000.00", "start_date": "2026-01-01"}
+    client.post("/api/v1/budgets", json=budget, headers=headers)
+    client.post("/api/v1/budgets", json={**budget, "category_id": transfer_id}, headers=headers)
+
+    # Budgets only look at the current month, so everything is dated today.
+    today = datetime.now(UTC).date().isoformat()
+    by_hand = _create_txn(client, token, account, "-500.00", today, category_id=transfer_id)
+    _create_txn(client, token, account, "700.00", today, category_id=transfer_id)
+    _create_txn(client, token, account, "-80.00", today, description="To brokerage")
+    client.post(
+        "/api/v1/category-rules",
+        json={"merchant_contains": "brokerage", "category_id": transfer_id},
+        headers=headers,
+    )
+    client.post("/api/v1/category-rules/apply", headers=headers)
+    _create_txn(client, token, account, "-20.00", today)
+    _create_txn(client, token, account, "-5.00", today, category_id=custom_id)
+
+    def totals() -> tuple[object, ...]:
+        period = {"date_from": today, "date_to": today}
+        flow = client.get("/api/v1/reports/cash-flow", params=period, headers=headers)
+        spending = client.get(
+            "/api/v1/reports/spending-by-category", params=period, headers=headers
+        )
+        budgets = client.get("/api/v1/budgets", headers=headers)
+        return (
+            [(Decimal(p["inflow"]), Decimal(p["outflow"])) for p in flow.json()["data"]],
+            {row["category_id"]: row["total"] for row in spending.json()["data"]},
+            [Decimal(row["spend_so_far"]) for row in budgets.json()["data"]],
+        )
+
+    assert totals() == ([(0, 25)], {None: "20.00", custom_id: "5.00"}, [25, 0])
+
+    # Taking it out of the category puts it back.
+    client.patch(
+        f"/api/v1/transactions/{by_hand['id']}", json={"category_id": None}, headers=headers
+    )
+    assert totals() == ([(0, 525)], {None: "520.00", custom_id: "5.00"}, [525, 0])

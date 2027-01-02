@@ -34,6 +34,15 @@ async function openDialog(page: Page, name: string) {
 const dialog = (name: string) => ({ [`${name} dialog`]: (page: Page) => openDialog(page, name) })
 const setValue = { 'setting a value': (page: Page) => clickAll(page, 'Set value') }
 const editMode = { 'edit mode': (page: Page) => clickAll(page, 'Edit') }
+/** Edits the first row's field with this label and saves, which the mocked API refuses. */
+const refusedSave = (label: string) => ({
+  'refused save': async (page: Page) => {
+    await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+    await page.getByLabel(label, { exact: true }).fill('1')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+  },
+})
 
 const pages: PageCase[] = [
   {
@@ -101,6 +110,7 @@ const pages: PageCase[] = [
     heading: 'Accounts',
     states: {
       ...editMode,
+      ...refusedSave('Account name'),
       ...setValue,
       ...dialog('Add account'),
       // The type with the most fields, plus the extra field for a new bank.
@@ -117,7 +127,11 @@ const pages: PageCase[] = [
     heading: LONG_NAME,
     states: setValue,
   },
-  { route: '/assets', heading: 'Assets', states: { ...editMode, ...dialog('Add asset') } },
+  {
+    route: '/assets',
+    heading: 'Assets',
+    states: { ...editMode, ...refusedSave('Current value'), ...dialog('Add asset') },
+  },
   { route: '/budgets', heading: 'Budgets', states: dialog('Add budget') },
   {
     route: '/categories',

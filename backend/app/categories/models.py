@@ -7,8 +7,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
-#: Seeded, never created directly through the API — only assigned automatically when a
-#: transfer pairing is confirmed (4.13).
+#: Seeded. Confirming a transfer pairing assigns it, and users and category rules can too. Any
+#: transaction in it is left out of spending and income (not_a_transfer in transactions).
 TRANSFER_CATEGORY_NAME = "Transfer"
 
 
