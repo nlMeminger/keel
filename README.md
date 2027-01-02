@@ -17,7 +17,7 @@ _Screenshots show made-up data._
 - **Transactions:** search and filters, categories, merchants, and rules that categorize for you
 - **Transfers:** payments between your own accounts are detected, so you can keep them out of your spending
 - **Planning:** monthly budgets, savings goals, and recurring bills
-- **Reports:** spending by category, monthly trends, cash flow, net worth, credit health and investment performance
+- **Reports:** spending by category, monthly trends, cash flow, net worth, credit health and investment performance, for any period from this week to all time
 - **Bank sync:** optional, through Plaid, on a schedule or on demand
 - **Several users:** each user's data is separate, and admins can manage users without seeing their finances
 

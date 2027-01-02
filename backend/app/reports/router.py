@@ -39,9 +39,11 @@ def net_worth_history(
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     resolved_to = date_to or date.today()
-    resolved_from = date_from or service.default_history_date_from(
-        db, user, ("account_balance", "asset_value")
-    )
+    first_entry = service.first_metric_date(db, user, ("account_balance", "asset_value"))
+    if first_entry is None:
+        return single_page([])
+    # Never earlier than the first entry, so the time before it isn't reported as a net worth of 0.
+    resolved_from = max(date_from or first_entry, first_entry)
     points = service.net_worth_history(db, user, granularity, resolved_from, resolved_to)
     return single_page(
         [NetWorthHistoryPoint(date=point_date, net_worth=value) for point_date, value in points]
@@ -57,7 +59,11 @@ def cash_flow(
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     resolved_to = date_to or date.today()
-    resolved_from = date_from or _this_month_start()
+    first_transaction = service.first_transaction_date(db, user)
+    if first_transaction is None:
+        return single_page([])
+    # Never earlier than the first transaction, so a long range doesn't open with empty periods.
+    resolved_from = max(date_from or _this_month_start(), first_transaction)
     rows = service.cash_flow(db, user, granularity, resolved_from, resolved_to)
     return single_page(
         [
@@ -104,7 +110,7 @@ def credit_health(
     user: User = Depends(get_current_user),
 ) -> dict[str, CreditHealthResponse]:
     resolved_to = date_to or date.today()
-    resolved_from = date_from or service.default_history_date_from(db, user, ("credit_score",))
+    first_score = service.first_metric_date(db, user, ("credit_score",))
 
     accounts = service.credit_card_utilization(db, user)
     utilizations: list[CreditCardUtilization] = []
@@ -127,7 +133,13 @@ def credit_health(
             )
         )
     overall = total_balance / total_limit if total_limit > 0 else None
-    score_history = service.credit_score_history(db, user, granularity, resolved_from, resolved_to)
+    score_history = (
+        service.credit_score_history(
+            db, user, granularity, max(date_from or first_score, first_score), resolved_to
+        )
+        if first_score is not None
+        else []
+    )
     return {
         "data": CreditHealthResponse(
             accounts=utilizations,
