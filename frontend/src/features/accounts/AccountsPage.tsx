@@ -38,6 +38,7 @@ import {
   useAccounts,
   useCreateAccount,
   useDeactivateAccount,
+  useReactivateAccount,
   useUpdateAccount,
 } from './api'
 import { HoldingsSection } from './HoldingsSection'
@@ -238,6 +239,9 @@ function EditAccountForm({ account, onClose }: { account: Account; onClose: () =
 
 export function AccountRow({ account }: { account: Account }) {
   const deactivateAccount = useDeactivateAccount()
+  const reactivateAccount = useReactivateAccount()
+  // Left behind by unlinking its bank. Nothing would update it, so the API won't reactivate it.
+  const bankUnlinked = !account.is_active && account.is_plaid_linked && !account.bank_id
   const [editing, setEditing] = useState(false)
   const meta = ACCOUNT_TYPE_META[account.account_type as AccountType]
   const Icon = meta.icon
@@ -266,6 +270,12 @@ export function AccountRow({ account }: { account: Account }) {
               <Text size="xs" c="dimmed" tt="capitalize">
                 {account.account_type.replace('_', ' ')}
               </Text>
+              {bankUnlinked && (
+                <Text size="xs" c="dimmed">
+                  Its bank was unlinked. <Link to="/banks">Link the bank again</Link> to turn this
+                  account back on.
+                </Text>
+              )}
             </div>
           </Group>
           <Group gap="md">
@@ -284,8 +294,25 @@ export function AccountRow({ account }: { account: Account }) {
                 Deactivate
               </Button>
             )}
+            {!account.is_active && !bankUnlinked && (
+              <Button
+                size="sm"
+                variant="subtle"
+                onClick={() => reactivateAccount.mutate(account.id)}
+                loading={reactivateAccount.isPending}
+              >
+                Reactivate
+              </Button>
+            )}
           </Group>
         </Group>
+      )}
+      {reactivateAccount.isError && (
+        <Text role="alert" c="red" size="sm">
+          {reactivateAccount.error instanceof ApiError
+            ? reactivateAccount.error.message
+            : 'Failed to reactivate the account.'}
+        </Text>
       )}
       {account.account_type === 'investment' && <HoldingsSection accountId={account.id} />}
     </Paper>

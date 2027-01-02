@@ -140,6 +140,10 @@ const pages: PageCase[] = [
         await page.getByLabel('Type').selectOption('mortgage')
         await page.getByLabel('Bank', { exact: true }).selectOption('__new__')
       },
+      'refused reactivation': async (page) => {
+        await page.getByRole('button', { name: 'Reactivate' }).click()
+        await expect(page.getByRole('alert')).toBeVisible()
+      },
     },
   },
   {
