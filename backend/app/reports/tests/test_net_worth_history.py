@@ -85,7 +85,46 @@ def test_an_account_with_no_metrics_yet_contributes_nothing(
         params={"granularity": "day", "date_from": "2026-01-01", "date_to": "2026-01-01"},
         headers=headers,
     )
-    assert resp.json()["data"] == [{"date": "2026-01-01", "net_worth": "0"}]
+    assert resp.json()["data"] == []
+
+
+def test_history_starts_at_the_first_entry_however_early_the_range_starts(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    token, _user_id = register_and_login("net-worth-first-entry@example.com")
+    headers = _auth_headers(token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Checking", "account_type": "checking", "balance": "0"},
+        headers=headers,
+    ).json()["data"]["id"]
+    client.post(
+        "/api/v1/metrics",
+        json={
+            "type": "account_balance",
+            "value": "1000.00",
+            "date": "2026-02-10",
+            "account_id": account_id,
+        },
+        headers=headers,
+    )
+
+    def points(date_from: str, date_to: str) -> list[dict[str, str]]:
+        resp = client.get(
+            "/api/v1/reports/net-worth-history",
+            params={"granularity": "month", "date_from": date_from, "date_to": date_to},
+            headers=headers,
+        )
+        data = resp.json()["data"]
+        assert isinstance(data, list)
+        return data
+
+    assert points("1970-01-01", "2026-03-31") == [
+        {"date": "2026-02-28", "net_worth": "1000.00"},
+        {"date": "2026-03-31", "net_worth": "1000.00"},
+    ]
+    # A range that ends before the first entry has no history at all.
+    assert points("2026-01-01", "2026-01-31") == []
 
 
 def test_net_worth_history_requires_auth(client: TestClient) -> None:

@@ -1,4 +1,15 @@
-import { Paper, SimpleGrid, Stack, Table, Text, Title } from '@mantine/core'
+import {
+  Group,
+  NativeSelect,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { useState } from 'react'
 import { LoadError } from '../../components/LoadError'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
@@ -9,6 +20,7 @@ import {
   useNetWorthHistory,
   useSpendingByCategory,
 } from './api'
+import { type DateRange, isValidRange, type Period, PERIOD_LABELS, periodRange } from './periods'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -21,17 +33,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-function NetWorthHistorySection() {
-  const { data, isLoading, isLoadingError, refetch } = useNetWorthHistory()
+function NetWorthHistorySection({ range }: { range: DateRange }) {
+  const { data, isLoading, isLoadingError, refetch } = useNetWorthHistory(range)
   if (isLoadingError) return <LoadError what="net worth history" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
-  if (data.length === 0) return <Text c="dimmed">No history yet.</Text>
+  if (data.length === 0) return <Text c="dimmed">No history in this period.</Text>
   return (
     <Table.ScrollContainer minWidth={240}>
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Month</Table.Th>
+            <Table.Th>Date</Table.Th>
             <Table.Th>Net worth</Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -48,11 +60,11 @@ function NetWorthHistorySection() {
   )
 }
 
-function CashFlowSection() {
-  const { data, isLoading, isLoadingError, refetch } = useCashFlow()
+function CashFlowSection({ range }: { range: DateRange }) {
+  const { data, isLoading, isLoadingError, refetch } = useCashFlow(range)
   if (isLoadingError) return <LoadError what="cash flow" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
-  if (data.length === 0) return <Text c="dimmed">No activity yet.</Text>
+  if (data.length === 0) return <Text c="dimmed">No activity in this period.</Text>
   return (
     <Table.ScrollContainer minWidth={360}>
       <Table>
@@ -67,23 +79,35 @@ function CashFlowSection() {
           {data.map((point) => (
             <Table.Tr key={point.period_start}>
               <Table.Td>
-                {point.period_start} – {point.period_end}
+                {point.period_start}
+                {point.period_end !== point.period_start && ` – ${point.period_end}`}
               </Table.Td>
               <Table.Td c={POSITIVE_COLOR}>{formatCurrency(point.inflow)}</Table.Td>
               <Table.Td c={NEGATIVE_COLOR}>{formatCurrency(point.outflow)}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
+        <Table.Tfoot>
+          <Table.Tr>
+            <Table.Th>Total</Table.Th>
+            <Table.Th c={POSITIVE_COLOR}>
+              {formatCurrency(data.reduce((sum, point) => sum + Number(point.inflow), 0))}
+            </Table.Th>
+            <Table.Th c={NEGATIVE_COLOR}>
+              {formatCurrency(data.reduce((sum, point) => sum + Number(point.outflow), 0))}
+            </Table.Th>
+          </Table.Tr>
+        </Table.Tfoot>
       </Table>
     </Table.ScrollContainer>
   )
 }
 
-function SpendingByCategorySection() {
-  const { data, isLoading, isLoadingError, refetch } = useSpendingByCategory()
+function SpendingByCategorySection({ range }: { range: DateRange }) {
+  const { data, isLoading, isLoadingError, refetch } = useSpendingByCategory(range)
   if (isLoadingError) return <LoadError what="spending by category" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
-  if (data.length === 0) return <Text c="dimmed">No spending this month yet.</Text>
+  if (data.length === 0) return <Text c="dimmed">No spending in this period.</Text>
   return (
     <Table.ScrollContainer minWidth={240}>
       <Table>
@@ -106,8 +130,8 @@ function SpendingByCategorySection() {
   )
 }
 
-function CreditHealthSection() {
-  const { data, isLoading, isLoadingError, refetch } = useCreditHealth()
+function CreditHealthSection({ range }: { range: DateRange }) {
+  const { data, isLoading, isLoadingError, refetch } = useCreditHealth(range)
   if (isLoadingError) return <LoadError what="credit health" onRetry={refetch} />
   if (isLoading || !data) return <Text c="dimmed">Loading…</Text>
   return (
@@ -148,7 +172,7 @@ function CreditHealthSection() {
         </Text>
       )}
       {data.credit_score_history.length === 0 ? (
-        <Text c="dimmed">No credit score history yet.</Text>
+        <Text c="dimmed">No credit scores in this period.</Text>
       ) : (
         <Table.ScrollContainer minWidth={240}>
           <Table>
@@ -217,28 +241,70 @@ function InvestmentsSection() {
 }
 
 export function ReportsPage() {
+  const [period, setPeriod] = useState<Period>('this_month')
+  // What the two date fields hold, and the last complete range they held. The reports keep
+  // showing that one while a date is being typed.
+  const [typed, setTyped] = useState(() => periodRange('this_month', new Date()))
+  const [customRange, setCustomRange] = useState(typed)
+  const range = period === 'custom' ? customRange : periodRange(period, new Date())
+
+  function changeDates(change: Partial<DateRange>) {
+    const next = { ...typed, ...change }
+    setTyped(next)
+    if (isValidRange(next)) setCustomRange(next)
+  }
+
   return (
     <Stack>
       <Title order={1}>Reports</Title>
+      <Group align="flex-start">
+        <NativeSelect
+          label="Time period"
+          value={period}
+          onChange={(event) => setPeriod(event.currentTarget.value as Period)}
+          data={Object.entries(PERIOD_LABELS).map(([value, label]) => ({ value, label }))}
+        />
+        {period === 'custom' && (
+          <>
+            <TextInput
+              label="From"
+              type="date"
+              value={typed.from}
+              onChange={(event) => changeDates({ from: event.currentTarget.value })}
+              error={!isValidRange(typed) && 'Pick a start date on or before the end date.'}
+            />
+            <TextInput
+              label="To"
+              type="date"
+              value={typed.to}
+              onChange={(event) => changeDates({ to: event.currentTarget.value })}
+            />
+          </>
+        )}
+      </Group>
+      <Text size="sm" c="dimmed">
+        {period !== 'all_time' && `Showing ${range.from} to ${range.to}. `}
+        Card balances and investments are always current.
+      </Text>
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
         <Paper withBorder p="lg" radius="lg">
           <Section title="Net worth history">
-            <NetWorthHistorySection />
+            <NetWorthHistorySection range={range} />
           </Section>
         </Paper>
         <Paper withBorder p="lg" radius="lg">
           <Section title="Cash flow">
-            <CashFlowSection />
+            <CashFlowSection range={range} />
           </Section>
         </Paper>
         <Paper withBorder p="lg" radius="lg">
-          <Section title="Spending by category (this month)">
-            <SpendingByCategorySection />
+          <Section title="Spending by category">
+            <SpendingByCategorySection range={range} />
           </Section>
         </Paper>
         <Paper withBorder p="lg" radius="lg">
           <Section title="Credit health">
-            <CreditHealthSection />
+            <CreditHealthSection range={range} />
           </Section>
         </Paper>
       </SimpleGrid>

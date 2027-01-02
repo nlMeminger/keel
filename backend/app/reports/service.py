@@ -68,15 +68,18 @@ def _period_ranges(
     return ranges
 
 
-def default_history_date_from(db: DbSession, user: User, metric_types: tuple[str, ...]) -> date:
-    """Earliest relevant Metric date for this user, or today if none exist yet — used so
-    history reports have something sensible to default to with zero Plaid connections."""
-    earliest = db.scalar(
+def first_metric_date(db: DbSession, user: User, metric_types: tuple[str, ...]) -> date | None:
+    """Date of this user's earliest Metric of these types, or None if there are none yet."""
+    return db.scalar(
         select(func.min(Metric.date)).where(
             Metric.user_id == user.id, Metric.type.in_(metric_types)
         )
     )
-    return earliest or date.today()
+
+
+def first_transaction_date(db: DbSession, user: User) -> date | None:
+    """Date of this user's earliest transaction, or None if there are none yet."""
+    return db.scalar(select(func.min(Transaction.date)).where(Transaction.user_id == user.id))
 
 
 def signed_balance(account: Account, balance: Decimal) -> Decimal:
