@@ -1,4 +1,6 @@
+import base64
 import hashlib
+import hmac
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -42,6 +44,20 @@ def decode_access_token(token: str) -> uuid.UUID:
 def generate_opaque_token() -> str:
     """High-entropy random token for refresh tokens / API tokens — never a user-chosen secret."""
     return secrets.token_urlsafe(48)
+
+
+def derive_next_refresh_token(token: str) -> str:
+    """The refresh token that replaces `token` when it is renewed.
+
+    Always the same for the same token, so a second tab renewing with it can be handed the
+    replacement again even though only hashes are stored. Keyed with the signing key, so nobody
+    can work out the replacement from an old token alone. The prefix keeps these values apart
+    from JWT signatures, which use the same key.
+    """
+    digest = hmac.new(
+        settings.jwt_signing_key.encode(), f"next-refresh-token:{token}".encode(), hashlib.sha256
+    ).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
 def hash_token(token: str) -> str:

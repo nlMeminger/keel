@@ -1,11 +1,46 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import Session as SessionModel
+from app.auth.service import REFRESH_REUSE_GRACE
 
 
-def test_full_auth_flow_register_login_me_refresh_rotation_logout(client: TestClient) -> None:
+def _end_reuse_grace(db: DbSession) -> None:
+    """Backdates every replaced token so that it is past the window in which reuse is allowed."""
+    db.execute(
+        update(SessionModel)
+        .where(SessionModel.revoked_at.is_not(None))
+        .values(revoked_at=SessionModel.revoked_at - REFRESH_REUSE_GRACE - timedelta(seconds=1))
+    )
+    db.commit()
+
+
+def _login(client: TestClient, email: str) -> str:
+    """Registers and logs in a user, returning the refresh token."""
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "correct-password", "name": "Tabs"},
+    )
+    client.post("/api/v1/auth/login", json={"identifier": email, "password": "correct-password"})
+    token: str = client.cookies["refresh_token"]
+    return token
+
+
+def _refresh_with(client: TestClient, token: str) -> tuple[int, str | None]:
+    """Renews with a specific token, as a tab that still holds it would. Returns the status and
+    the refresh token handed back."""
+    client.cookies.clear()
+    resp = client.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={token}"})
+    return resp.status_code, resp.cookies.get("refresh_token")
+
+
+def test_full_auth_flow_register_login_me_refresh_rotation_logout(
+    client: TestClient, db: DbSession
+) -> None:
     # Register.
     register_resp = client.post(
         "/api/v1/auth/register",
@@ -36,7 +71,8 @@ def test_full_auth_flow_register_login_me_refresh_rotation_logout(client: TestCl
     new_refresh_cookie = client.cookies["refresh_token"]
     assert new_refresh_cookie != old_refresh_cookie
 
-    # Replaying the old (now-revoked) refresh token is rejected (theft detection).
+    # Replaying the old (now-revoked) refresh token later is rejected (theft detection).
+    _end_reuse_grace(db)
     client.cookies.set("refresh_token", old_refresh_cookie)
     replay_resp = client.post("/api/v1/auth/refresh")
     assert replay_resp.status_code == 401
@@ -66,6 +102,7 @@ def test_replayed_revoked_token_revokes_whole_family(client: TestClient, db: DbS
 
     # Rotate once: the original token is now revoked, a new one takes its place.
     client.post("/api/v1/auth/refresh")
+    _end_reuse_grace(db)
 
     # Replay the original (revoked) token — should revoke the entire family.
     client.cookies.set("refresh_token", original_cookie)
@@ -75,6 +112,62 @@ def test_replayed_revoked_token_revokes_whole_family(client: TestClient, db: DbS
     sessions = db.scalars(select(SessionModel)).all()
     assert len(sessions) >= 2
     assert all(s.revoked_at is not None for s in sessions)
+
+
+def test_simultaneous_refreshes_all_get_the_same_replacement(
+    client: TestClient, db: DbSession
+) -> None:
+    token = _login(client, "tabs@example.com")
+    client.cookies.clear()
+
+    def renew(_tab: int) -> tuple[int, str | None]:
+        resp = client.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={token}"})
+        return resp.status_code, resp.cookies.get("refresh_token")
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = list(pool.map(renew, range(5)))
+
+    assert [status for status, _ in results] == [200] * 5
+    assert len({replacement for _, replacement in results}) == 1
+    # One renewal happened: the login's session plus a single live replacement.
+    sessions = db.scalars(select(SessionModel)).all()
+    assert len(sessions) == 2
+    assert sum(s.revoked_at is None for s in sessions) == 1
+
+
+def test_late_tab_gets_the_newest_token_after_several_renewals(client: TestClient) -> None:
+    first = _login(client, "late@example.com")
+    _, second = _refresh_with(client, first)
+    assert second is not None
+    _, third = _refresh_with(client, second)
+
+    assert _refresh_with(client, first) == (200, third)
+
+
+def test_reuse_within_grace_does_not_hide_later_theft(client: TestClient, db: DbSession) -> None:
+    stolen = _login(client, "thief@example.com")
+    _, owners = _refresh_with(client, stolen)
+    status, thiefs = _refresh_with(client, stolen)
+    assert status == 200
+    assert owners is not None and thiefs == owners
+
+    # Both now hold one token, so the second of them to renew it later ends the session.
+    _, renewed = _refresh_with(client, owners)
+    assert renewed is not None
+    _end_reuse_grace(db)
+    assert _refresh_with(client, thiefs)[0] == 401
+    assert _refresh_with(client, renewed)[0] == 401
+
+
+def test_reuse_within_grace_does_not_revive_a_logged_out_session(client: TestClient) -> None:
+    first = _login(client, "out@example.com")
+    refreshed = client.post("/api/v1/auth/refresh")
+    second = client.cookies["refresh_token"]
+    headers = {"Authorization": f"Bearer {refreshed.json()['data']['access_token']}"}
+    assert client.post("/api/v1/auth/logout", headers=headers).status_code == 200
+
+    assert _refresh_with(client, first)[0] == 401
+    assert _refresh_with(client, second)[0] == 401
 
 
 def test_register_duplicate_email_rejected(client: TestClient) -> None:
