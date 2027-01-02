@@ -279,9 +279,8 @@ def test_balance_history_reflects_every_balance_change(
     )
     assert resp.status_code == 200
     rows = resp.json()["data"]
-    # Two PATCHes wrote two entries; the initial balance at account-creation time never writes
-    # one (4.9 only fires on a *change*) — order between same-day entries isn't guaranteed.
-    assert {row["value"] for row in rows} == {"150.00", "200.00"}
+    # One entry from creating the account and one from each PATCH, newest first.
+    assert [row["value"] for row in rows] == ["200.00", "150.00", "100.00"]
     assert all(row["account_id"] == account_id for row in rows)
 
 
@@ -328,7 +327,7 @@ def test_linked_accounts_balance_cannot_be_edited_but_its_name_can(
     assert renamed.status_code == 200
     assert renamed.json()["data"]["balance"] == "100.00"
     history = client.get(f"{url}/balance-history", headers=headers).json()["data"]
-    assert history == []
+    assert [row["value"] for row in history] == ["100.00"]  # only the one from creating it
 
 
 def test_renaming_leaves_incomplete_or_extra_details_alone(

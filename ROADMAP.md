@@ -114,7 +114,7 @@ Goal: every core feature works fully on manually-entered data. **This is the mil
   - Success: a `credit_score` entry and a free-form `type` entry both persist with just `{type, value, date}`; `POST /metrics/bulk` with 50 entries creates all 50 in one request.
 - **4.9 — Auto-write Metrics on balance/value change.**
   - Depends on: 4.2, 4.8, 4.12
-  - Success: patching a manual account's balance twice produces two new `account_balance` Metrics rows, not one overwritten row; patching an asset's `current_value` twice produces two new `asset_value` Metrics rows the same way — both verified by a test asserting the count.
+  - Success: patching a manual account's balance twice produces two new `account_balance` Metrics rows, not one overwritten row (on top of the one written when it was created); patching an asset's `current_value` twice produces two new `asset_value` Metrics rows the same way — both verified by a test asserting the count.
 - **4.10 — `Budget` model + CRUD.**
   - Depends on: 4.3, 4.6
   - Success: logging a transaction in a budgeted category updates that budget's spend-so-far on the next `GET`, with no separate manual recompute step; a transaction later confirmed as a transfer (4.13) drops out of spend-so-far on the next `GET` without the budget being edited.

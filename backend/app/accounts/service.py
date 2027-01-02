@@ -40,7 +40,19 @@ def create_account(
         bank_id=bank_id,
     )
     db.add(account)
-    db.commit()
+    db.flush()  # the history entry needs the account's id
+    # Starts the balance history, so net worth history counts the account from today. This
+    # commits the account too, so neither is ever saved without the other.
+    metrics_service.create_metric(
+        db,
+        user,
+        metric_type="account_balance",
+        value=account.balance,
+        metric_date=datetime.now(UTC).date(),
+        note=None,
+        account_id=account.id,
+        asset_id=None,
+    )
     db.refresh(account)
     return account
 

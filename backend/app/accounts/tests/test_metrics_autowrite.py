@@ -12,7 +12,7 @@ def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_patching_balance_twice_creates_two_metrics_rows_not_one_overwritten_row(
+def test_creating_and_each_balance_change_add_a_metrics_row(
     client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]], db: DbSession
 ) -> None:
     token, user_id = register_and_login("balance-autowrite@example.com")
@@ -37,8 +37,7 @@ def test_patching_balance_twice_creates_two_metrics_rows_not_one_overwritten_row
             Metric.account_id == uuid.UUID(account_id),
         )
     ).all()
-    assert len(rows) == 2
-    assert {row.value for row in rows} == {150, 200}
+    assert sorted(row.value for row in rows) == [100, 150, 200]
 
 
 def test_patching_balance_with_the_same_value_writes_no_new_row(
@@ -59,7 +58,7 @@ def test_patching_balance_with_the_same_value_writes_no_new_row(
     rows = db.scalars(
         select(Metric).where(Metric.user_id == user_id, Metric.type == "account_balance")
     ).all()
-    assert len(rows) == 0
+    assert [row.value for row in rows] == [100]  # only the one from creating it
 
 
 def test_patching_name_only_does_not_write_a_metric(
@@ -80,4 +79,4 @@ def test_patching_name_only_does_not_write_a_metric(
     rows = db.scalars(
         select(Metric).where(Metric.user_id == user_id, Metric.type == "account_balance")
     ).all()
-    assert len(rows) == 0
+    assert [row.value for row in rows] == [100]  # only the one from creating it

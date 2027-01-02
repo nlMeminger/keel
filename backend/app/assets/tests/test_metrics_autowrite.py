@@ -12,7 +12,7 @@ def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_patching_current_value_twice_creates_two_metrics_rows_not_one_overwritten_row(
+def test_creating_and_each_value_change_add_a_metrics_row(
     client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]], db: DbSession
 ) -> None:
     token, user_id = register_and_login("asset-autowrite@example.com")
@@ -41,8 +41,7 @@ def test_patching_current_value_twice_creates_two_metrics_rows_not_one_overwritt
             Metric.asset_id == uuid.UUID(asset_id),
         )
     ).all()
-    assert len(rows) == 2
-    assert {row.value for row in rows} == {310000, 320000}
+    assert sorted(row.value for row in rows) == [300000, 310000, 320000]
 
 
 def test_patching_current_value_with_the_same_value_writes_no_new_row(
@@ -65,4 +64,4 @@ def test_patching_current_value_with_the_same_value_writes_no_new_row(
     rows = db.scalars(
         select(Metric).where(Metric.user_id == user_id, Metric.type == "asset_value")
     ).all()
-    assert len(rows) == 0
+    assert [row.value for row in rows] == [15000]  # only the one from creating it
