@@ -8,7 +8,13 @@ celery_app = Celery(
     "moneyapp",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
-    include=["app.jobs.tasks", "app.category_rules.tasks", "app.sync.tasks", "app.banks.tasks"],
+    include=[
+        "app.models",  # not tasks: every table has to be known before a task writes to one
+        "app.jobs.tasks",
+        "app.category_rules.tasks",
+        "app.sync.tasks",
+        "app.banks.tasks",
+    ],
 )
 
 celery_app.conf.update(

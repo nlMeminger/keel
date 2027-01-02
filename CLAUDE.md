@@ -29,6 +29,7 @@ backend/
 │   ├── main.py                  # FastAPI app, router registration, CORS
 │   ├── config.py                # env-var settings
 │   ├── database.py              # engine, SessionLocal, Base, get_db
+│   ├── models.py                # imports every domain's models.py, for Celery and Alembic
 │   ├── celery_app.py            # Celery app + beat schedule
 │   ├── dependencies.py          # get_current_user, require_admin, pagination
 │   ├── core/
