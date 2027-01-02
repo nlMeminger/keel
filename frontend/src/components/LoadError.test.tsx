@@ -43,7 +43,7 @@ const cases: [what: string, path: string, page: ReactElement][] = [
   ['investments', '/reports/investments', <ReportsPage />],
   ['accounts', '/accounts', <AccountsPage />],
   ['accounts', '/accounts', <BankDetailPage />],
-  ['holdings', '/accounts/a1/holdings', <HoldingsSection accountId="a1" />],
+  ['holdings', '/accounts/a1/holdings', <HoldingsSection accountId="a1" isLinked={false} />],
   ['transactions', '/transactions', <TransactionsPage />],
   ['budgets', '/budgets', <BudgetsPage />],
   ['goals', '/goals', <GoalsPage />],

@@ -32,12 +32,28 @@ describe('HoldingsSection', () => {
         }),
       ),
     )
-    renderWithProviders(<HoldingsSection accountId="a1" />)
+    renderWithProviders(<HoldingsSection accountId="a1" isLinked={false} />)
 
     expect(await screen.findByText(/CASH — 5 units, cost basis unknown/)).toBeInTheDocument()
     expect(
       screen.getByText(/VTI — 5 units, cost basis \$400\.00 \(current value \$500\.00\)/),
     ).toBeInTheDocument()
+  })
+
+  it('has no Add holding form for a bank-linked account', async () => {
+    server.use(
+      http.get('/api/v1/accounts/a1/holdings', () =>
+        HttpResponse.json({
+          data: [holding('VTI', '400.00')],
+          pagination: { page: 1, page_size: 25, total_count: 1, total_pages: 1 },
+        }),
+      ),
+    )
+    renderWithProviders(<HoldingsSection accountId="a1" isLinked />)
+
+    expect(await screen.findByText(/VTI — 5 units/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add holding' })).not.toBeInTheDocument()
+    expect(screen.getByText('These holdings come from your bank.')).toBeInTheDocument()
   })
 
   it('sets the value of a manual holding from a field that shows $ and commas', async () => {
@@ -58,7 +74,7 @@ describe('HoldingsSection', () => {
         })
       }),
     )
-    renderWithProviders(<HoldingsSection accountId="a1" />)
+    renderWithProviders(<HoldingsSection accountId="a1" isLinked={false} />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Set value' }))
     const input = screen.getByLabelText('Current value of VTI')

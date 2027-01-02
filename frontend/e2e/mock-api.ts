@@ -45,6 +45,7 @@ const accounts = [
   account('short', '360 Checking', 'checking'),
   account('word', LONG_WORD, 'student_loan'),
   account('investment', LONG_NAME, 'investment'),
+  { ...account('manual', LONG_NAME, 'investment'), is_plaid_linked: false },
   { ...account('unassigned', LONG_NAME, 'credit_card'), bank_id: null, is_active: false },
   { ...account('deactivated', LONG_NAME, 'savings'), is_active: false },
 ]
@@ -61,6 +62,18 @@ const holding: Schemas['HoldingPublic'] = {
   source: 'manual',
   ...stamps,
 }
+
+// More than one page of it, so the paging buttons are on screen.
+const balanceHistory: Schemas['MetricPublic'][] = Array.from({ length: 12 }, (_, index) => ({
+  id: `${index}`,
+  type: 'account_balance',
+  value: AMOUNT,
+  date: `2026-01-${31 - index}`,
+  note: null,
+  account_id: 'investment',
+  asset_id: null,
+  ...stamps,
+}))
 
 const bank = (id: string, name: string, health: string): Schemas['BankPublic'] => ({
   id,
@@ -281,7 +294,11 @@ const responses: Record<string, unknown> = {
   '/auth/sessions': one(sessions),
   '/accounts': page(accounts),
   '/accounts/investment': one(accounts[2]),
+  '/accounts/investment/balance-history': page(balanceHistory),
   '/accounts/investment/holdings': page([holding]),
+  '/accounts/manual': one(accounts[3]),
+  '/accounts/manual/balance-history': page([]),
+  '/accounts/manual/holdings': page([holding]),
   '/admin/audit-log': middlePage([auditEntry]),
   '/admin/users': middlePage([adminUser]),
   '/admin/users/user': one(adminUser),
