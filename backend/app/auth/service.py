@@ -11,10 +11,20 @@ from app.auth.schemas import Username
 from app.config import settings
 from app.core.errors import AppError
 from app.core.rate_limit import REFRESH_LIMIT, enforce_rate_limit
-from app.core.security import generate_opaque_token, hash_password, hash_token, verify_password
+from app.core.security import (
+    derive_next_refresh_token,
+    generate_opaque_token,
+    hash_password,
+    hash_token,
+    verify_password,
+)
 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
+
+# How long a just-replaced refresh token still works. Covers tabs renewing at the same moment
+# and a reload that interrupts a renewal; any later reuse is treated as theft.
+REFRESH_REUSE_GRACE = timedelta(seconds=10)
 
 _email_adapter: TypeAdapter[str] = TypeAdapter(EmailStr)
 _username_adapter: TypeAdapter[str] = TypeAdapter(Username)
@@ -119,19 +129,48 @@ def _revoke_family(db: DbSession, family_id: uuid.UUID) -> None:
     db.commit()
 
 
+def _find_live_replacement(
+    db: DbSession, session: Session, raw_token: str
+) -> tuple[Session, str] | None:
+    """Finds the live session that took over from a just-renewed one, with its raw token.
+
+    Follows the replacements forward, because other tabs may have renewed again in the meantime.
+    Returns `None` if any step was replaced too long ago, or if the newest one was ended by a
+    logout, a revocation or theft detection, which leave no replacement behind.
+    """
+    while session.revoked_at is not None:
+        if datetime.now(UTC) - session.revoked_at > REFRESH_REUSE_GRACE:
+            return None
+        raw_token = derive_next_refresh_token(raw_token)
+        replacement = db.scalar(select(Session).where(Session.token_hash == hash_token(raw_token)))
+        if replacement is None:
+            return None
+        session = replacement
+    return session, raw_token
+
+
 def rotate_refresh_token(
     db: DbSession, raw_token: str, user_agent: str | None, ip_address: str | None
 ) -> tuple[User, Session, str]:
     """Validates + rotates a refresh token.
 
-    A replayed, already-revoked token revokes the whole family (theft detection).
+    A replayed, already-revoked token revokes the whole family (theft detection), unless it was
+    replaced within `REFRESH_REUSE_GRACE`: then the caller gets the same replacement token the
+    first renewal got, so every tab ends up holding one shared token.
     """
     token_hash = hash_token(raw_token)
-    session = db.scalar(select(Session).where(Session.token_hash == token_hash))
+    # Locks the row, so a simultaneous renewal waits here and then sees this one's result.
+    session = db.scalar(select(Session).where(Session.token_hash == token_hash).with_for_update())
     if session is None:
         raise AppError(401, "invalid_token", "Invalid refresh token.")
 
     if session.revoked_at is not None:
+        live = _find_live_replacement(db, session, raw_token)
+        if live is not None:
+            live_session, live_token = live
+            user = db.get(User, live_session.user_id)
+            assert user is not None
+            return user, live_session, live_token
         # Theft detection always fires, even over the rate limit below — never silently
         # swallow a replayed/stolen token just because the attacker hit the request cap.
         _revoke_family(db, session.family_id)
@@ -151,7 +190,7 @@ def rotate_refresh_token(
     session.revoked_at = now
     session.last_used_at = now
 
-    raw_new_token = generate_opaque_token()
+    raw_new_token = derive_next_refresh_token(raw_token)
     new_session = Session(
         user_id=session.user_id,
         family_id=session.family_id,

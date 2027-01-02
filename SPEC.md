@@ -104,7 +104,7 @@ Mapping Plaid's own (`type`, `subtype`) onto this app's fixed `account_type` set
 - Plaid webhook endpoint verifies the `Plaid-Verification` JWT before processing anything.
 - No secrets (DB creds, JWT secrets, Plaid tokens) in git, ever — `.env`/config gitignored from commit 1, example file uses obvious placeholders.
 - No access tokens or secrets in logs (mask to last 4-5 chars).
-- Rate limiting on login/register/refresh — starting point: 5 login attempts / 15 min per IP+user (email and username share the allowance), 10 registrations / hour per IP, 30 refreshes / hour per user. Tune based on real usage, these aren't load-tested numbers.
+- Rate limiting on login/register/refresh — starting point: 5 login attempts / 15 min per IP+user (email and username share the allowance), 10 registrations / hour per IP, 30 refreshes / hour per user (repeats within the reuse window in [API_SPEC.md §1](API_SPEC.md#1-auth) are not counted). Tune based on real usage, these aren't load-tested numbers.
 - Cookie flags: `Secure`, `HttpOnly`, `SameSite=Lax` on the refresh cookie once served over HTTPS.
 - Locked-down CORS (specific origins, not wide open).
 - Admin (`role=admin`) is a separate trust boundary from ownership-based access: `/admin/*` routes never serve infra secrets (DB password, Plaid secret, JWT signing key) over the API, log every admin write to an audit trail, and block demoting/deleting the last remaining admin.
