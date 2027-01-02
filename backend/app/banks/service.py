@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.accounts.models import Account
 from app.auth.models import User
+from app.banks import relink
 from app.banks.models import Bank, PlaidAPICall, PlaidItem
 from app.core.encryption import decrypt, encrypt
 from app.core.errors import AppError
@@ -216,6 +217,7 @@ def pull_accounts_and_holdings(
             existing.balance = balance
             existing.bank_id = bank.id
             existing.is_active = True
+            existing.inactive_since = None
             _record_balance_history(db, existing, balance_changed)
             accounts.append(existing)
         else:
@@ -228,6 +230,10 @@ def pull_accounts_and_holdings(
                 is_plaid_linked=True,
                 bank_id=bank.id,
                 plaid_account_id=plaid_account.account_id,
+                # Only asked before the first transaction import, when answering can still keep
+                # the bank's history from being stored twice.
+                awaiting_match=item.cursor is None
+                and relink.has_previous_account(db, user.id, account_type),
             )
             db.add(account)
             db.flush()  # the history entry below needs the new account's id
@@ -377,7 +383,11 @@ def unlink_bank(db: DbSession, user: User, bank_id: uuid.UUID) -> None:
         assert item is not None
         ensure_plaid_enabled(db, user)
         remove_plaid_item(db, user.id, item)
-    db.execute(update(Account).where(Account.bank_id == bank.id).values(is_active=False))
+    db.execute(
+        update(Account)
+        .where(Account.bank_id == bank.id, Account.is_active.is_(True))
+        .values(is_active=False, inactive_since=datetime.now(UTC).date(), awaiting_match=False)
+    )
     db.delete(bank)
     db.commit()
 
@@ -453,11 +463,12 @@ def set_bank_health(db: DbSession, bank_id: uuid.UUID, health: str) -> None:
 
 
 def check_bank_health(db: DbSession, bank: Bank, item: PlaidItem) -> str:
-    """`POST /admin/banks/{bank_id}/health-check` (API_SPEC.md §18) — an admin's on-demand
-    poll of Plaid's own item status, same interpretation of `item.error` as the webhook
-    ITEM/ERROR handler (app.webhooks.service.handle_webhook) uses, just pulled instead of
-    pushed. Not gated on ensure_plaid_enabled/plaid_enabled — an admin must be able to check
-    a bank's health even for a user whose Plaid access they've already disabled."""
+    """Asks Plaid for the item's own status: an admin's on-demand check
+    (`POST /admin/banks/{bank_id}/health-check`, API_SPEC.md §18) and the owner's after logging
+    in again (`POST /banks/{bank_id}/health-check`, §3). Same interpretation of `item.error` as
+    the webhook ITEM/ERROR handler (app.webhooks.service.handle_webhook) uses, just pulled
+    instead of pushed. Not gated on ensure_plaid_enabled/plaid_enabled here — an admin must be
+    able to check a bank's health even for a user whose Plaid access they've already disabled."""
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
     response = call_plaid(

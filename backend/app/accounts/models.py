@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, func
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,6 +45,12 @@ class Account(Base):
     balance: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # The day it stopped being active, from which net worth history leaves it out. Null while
+    # active.
+    inactive_since: Mapped[date | None] = mapped_column(Date, default=None)
+    # Set on a newly linked account until the user says whether it continues one they had before
+    # (app.banks.relink). Its bank's transactions aren't imported until then.
+    awaiting_match: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Always False in Phase 4 — no code path sets it. Phase 7 flips it True at real Plaid-link
     # time; Holding's 403-on-Plaid-linked-account check (4.14) needs this flag to exist now.
     is_plaid_linked: Mapped[bool] = mapped_column(default=False, server_default="false")

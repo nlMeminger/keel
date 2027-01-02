@@ -78,17 +78,21 @@ def default_history_date_from(db: DbSession, user: User, metric_types: tuple[str
     return earliest or date.today()
 
 
+def signed_balance(account: Account, balance: Decimal) -> Decimal:
+    """What a balance of this account adds to net worth: what is owed counts against it."""
+    return -balance if account.account_type in LIABILITY_ACCOUNT_TYPES else balance
+
+
 def current_net_worth(db: DbSession, user: User) -> Decimal:
     """Live sum over active accounts and assets right now — liability account_types
     subtract rather than add. Historical points come from `net_worth_history` instead,
-    reconstructed from Metrics, since a deactivated account's past balance still counts."""
+    reconstructed from Metrics, since a deactivated account still counts for the days before
+    it was deactivated."""
     net_worth = Decimal("0")
-    for account_type, balance in db.execute(
-        select(Account.account_type, Account.balance).where(
-            Account.user_id == user.id, Account.is_active.is_(True)
-        )
-    ).all():
-        net_worth += -balance if account_type in LIABILITY_ACCOUNT_TYPES else balance
+    for account in db.scalars(
+        select(Account).where(Account.user_id == user.id, Account.is_active.is_(True))
+    ):
+        net_worth += signed_balance(account, account.balance)
     assets_total = db.scalar(
         select(func.coalesce(func.sum(Asset.current_value), 0)).where(Asset.user_id == user.id)
     )
@@ -100,15 +104,17 @@ def net_worth_history(
 ) -> list[tuple[date, Decimal]]:
     """Net worth per period, reconstructed purely from account_balance/asset_value Metrics
     (API_SPEC.md §15) — never from the accounts/assets tables' live current values, so a
-    since-deactivated account's history is still counted. A period before any Metric exists
-    for a given account/asset simply doesn't count it yet (no retroactive backfill)."""
+    since-deactivated account still counts up to the day it became inactive. A period before any
+    Metric exists for a given account/asset simply doesn't count it yet (no retroactive
+    backfill)."""
     period_ends = _period_end_dates(granularity, date_from, date_to)
     if not period_ends:
         return []
 
-    account_types = dict(
-        db.execute(select(Account.id, Account.account_type).where(Account.user_id == user.id)).all()
-    )
+    accounts = {
+        account.id: account
+        for account in db.scalars(select(Account).where(Account.user_id == user.id))
+    }
     metrics = db.scalars(
         select(Metric)
         .where(
@@ -133,8 +139,10 @@ def net_worth_history(
             metric_idx += 1
         net_worth = Decimal("0")
         for account_id, value in latest_account_value.items():
-            account_type = account_types.get(account_id)
-            net_worth += -value if account_type in LIABILITY_ACCOUNT_TYPES else value
+            account = accounts[account_id]
+            if account.inactive_since is not None and account.inactive_since <= period_end:
+                continue
+            net_worth += signed_balance(account, value)
         net_worth += sum(latest_asset_value.values(), Decimal("0"))
         results.append((period_end, net_worth))
     return results
@@ -228,13 +236,13 @@ def credit_score_history(
 
 
 def investment_holdings(db: DbSession, user: User) -> list[Holding]:
-    """Every holding across the user's investment accounts, Plaid-sourced and manual alike
+    """Every holding across the user's active investment accounts, Plaid-sourced and manual alike
     (API_SPEC.md §15) — ownership is checked via the parent Account, same as 4.14's CRUD."""
     return list(
         db.scalars(
             select(Holding)
             .join(Account, Holding.account_id == Account.id)
-            .where(Account.user_id == user.id)
+            .where(Account.user_id == user.id, Account.is_active.is_(True))
             .order_by(Holding.created_at, Holding.symbol, Holding.id)
         )
     )
