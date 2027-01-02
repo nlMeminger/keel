@@ -28,6 +28,19 @@ def _get_owned_account(db: DbSession, user: User, account_id: uuid.UUID) -> Acco
     return account
 
 
+def _ensure_not_linked(account: Account) -> None:
+    """A linked account's transactions come only from the bank. Sync never sends one again, so a
+    deleted one would stay missing. Still applies once the bank is unlinked, which protects the
+    history it left."""
+    if account.is_plaid_linked:
+        raise AppError(
+            403,
+            "plaid_linked_account",
+            "Transactions on a linked account come from the bank, so they can't be added or "
+            "deleted by hand.",
+        )
+
+
 def _validate_category_visible(db: DbSession, user: User, category_id: uuid.UUID | None) -> None:
     if category_id is None:
         return
@@ -56,7 +69,7 @@ def create_transaction(
     txn_date: date,
     pending: bool,
 ) -> Transaction:
-    _get_owned_account(db, user, account_id)
+    _ensure_not_linked(_get_owned_account(db, user, account_id))
     _validate_category_visible(db, user, category_id)
     _validate_merchant_owned(db, user, merchant_id)
 
@@ -196,6 +209,7 @@ def update_transaction(
 
 def delete_transaction(db: DbSession, user: User, transaction_id: uuid.UUID) -> None:
     txn = get_transaction(db, user, transaction_id)
+    _ensure_not_linked(_get_owned_account(db, user, txn.account_id))
     # Deleting one side of a suggested/confirmed pair must reset the other side's status —
     # the self-referential FK's ON DELETE SET NULL only clears paired_transaction_id, it
     # never touches transfer_status on the other row.

@@ -86,11 +86,11 @@ Type-specific detail (loan terms, mortgage schedule, student loan servicer, inve
 |---|---|---|
 | GET | `/transactions` | List/filter/search (query params: `account_id`, `category_id`, `merchant` (free-text substring match against the linked merchant's name — not a `merchant_id` exact match), `description`, `amount_min/max`, `date_from/to`, `pending`, `transfer_status` (`none`\|`suggested`\|`confirmed`\|`rejected`), `sort`) |
 | GET | `/transactions/{transaction_id}` | Transaction detail |
-| POST | `/transactions` | Manually add a transaction to an account |
+| POST | `/transactions` | Manually add a transaction to a manual account. 403 (`plaid_linked_account`) if the account is Plaid-linked, even after its bank was unlinked: those transactions come only from the bank |
 | POST | `/transactions/bulk/preview` | Parse an import file, return detected rows + likely duplicates/conflicts. Commits nothing |
-| POST | `/transactions/bulk` | Commit a bulk import (e.g. CSV) — same payload shape as the preview response, no server-side preview state to track or expire. Returns `202` + job id (see §16) instead of blocking — import size isn't bounded |
+| POST | `/transactions/bulk` | Commit a bulk import (e.g. CSV) — same payload shape as the preview response, no server-side preview state to track or expire. Must refuse Plaid-linked accounts like `POST /transactions` does. Returns `202` + job id (see §16) instead of blocking — import size isn't bounded |
 | PATCH | `/transactions/{transaction_id}` | Update category, notes, or merchant; also where a `suggested` transfer pairing is resolved — `{ "transfer_status": "confirmed" }` or `{ "transfer_status": "rejected" }`. `rejected` also undoes a `confirmed` transfer. `409` if there is nothing to confirm (`no_transfer_suggestion`) or to reject (`no_transfer`). Works the same on Plaid-linked accounts |
-| DELETE | `/transactions/{transaction_id}` | Delete a manually-added transaction |
+| DELETE | `/transactions/{transaction_id}` | Delete a transaction from a manual account. 403 (`plaid_linked_account`) under the same rule as `POST` |
 
 **Not yet implemented as of Phase 4**: `/transactions/bulk/preview` and `/transactions/bulk` — deferred because the import file payload shape (column mapping, header detection) was never pinned down, and Phase 4's roadmap success criteria for Transactions didn't require them. "Split" transactions (mentioned in earlier drafts of the PATCH row) are also not implemented — no `Split`/line-item entity exists anywhere in this doc, so it's being treated as dropped rather than deferred; revisit explicitly if splitting is still wanted. Revisit both before Phase 5's `CategoryRule.apply` or Phase 7's Plaid sync assume bulk-import plumbing already exists.
 
