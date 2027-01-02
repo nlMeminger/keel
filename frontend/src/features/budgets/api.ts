@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type Budget = components['schemas']['BudgetPublic']
@@ -10,7 +10,7 @@ export type BudgetUpdateInput = components['schemas']['BudgetUpdateRequest']
 export function useBudgets() {
   return useQuery({
     queryKey: ['budgets'],
-    queryFn: () => apiFetch<PaginatedResponse<Budget>>('/budgets').then((r) => r.data),
+    queryFn: () => fetchAllPages<Budget>('/budgets'),
   })
 }
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type RecurringTransaction = components['schemas']['RecurringTransactionPublic']
@@ -14,10 +14,7 @@ export type RecurringTransactionPaymentInput =
 export function useRecurringTransactions() {
   return useQuery({
     queryKey: ['recurring-transactions'],
-    queryFn: () =>
-      apiFetch<PaginatedResponse<RecurringTransaction>>('/recurring-transactions').then(
-        (r) => r.data,
-      ),
+    queryFn: () => fetchAllPages<RecurringTransaction>('/recurring-transactions'),
   })
 }
 

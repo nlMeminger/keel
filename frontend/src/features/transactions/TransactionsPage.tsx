@@ -19,6 +19,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
 import { MoneyInput } from '../../components/MoneyInput'
+import { PageControls } from '../../components/PageControls'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
@@ -26,6 +27,7 @@ import {
   type TransactionFilters,
   useCreateTransaction,
   useDeleteTransaction,
+  useSuggestedTransfers,
   useTransactions,
   useUpdateTransaction,
 } from './api'
@@ -120,9 +122,8 @@ function CreateTransactionForm() {
 }
 
 function SuggestedTransfers() {
-  const { data } = useTransactions({ transfer_status: 'suggested' })
+  const { data: suggestions = [] } = useSuggestedTransfers()
   const updateTransaction = useUpdateTransaction()
-  const suggestions = data?.data ?? []
 
   if (suggestions.length === 0) return null
 
@@ -338,29 +339,10 @@ export function TransactionsPage() {
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
-          <Group justify="space-between">
-            <Text size="sm" c="dimmed">
-              Page {data.pagination.page} of {data.pagination.total_pages}
-            </Text>
-            <Group gap="xs">
-              <Button
-                size="sm"
-                variant="default"
-                disabled={data.pagination.page <= 1}
-                onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) - 1 }))}
-              >
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="default"
-                disabled={data.pagination.page >= data.pagination.total_pages}
-                onClick={() => setFilters((prev) => ({ ...prev, page: (prev.page ?? 1) + 1 }))}
-              >
-                Next
-              </Button>
-            </Group>
-          </Group>
+          <PageControls
+            pagination={data.pagination}
+            onChange={(page) => setFilters((prev) => ({ ...prev, page }))}
+          />
         </>
       )}
     </Stack>

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../lib/api-client'
-import type { PaginatedResponse } from '../../lib/pagination'
+import { fetchAllPages } from '../../lib/pagination'
 import type { components } from '../../types/api'
 
 export type CategoryRule = components['schemas']['CategoryRulePublic']
@@ -12,7 +12,7 @@ export type TransactionMatch = components['schemas']['TransactionMatchPublic']
 export function useCategoryRules() {
   return useQuery({
     queryKey: ['category-rules'],
-    queryFn: () => apiFetch<PaginatedResponse<CategoryRule>>('/category-rules').then((r) => r.data),
+    queryFn: () => fetchAllPages<CategoryRule>('/category-rules'),
   })
 }
 

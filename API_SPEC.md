@@ -10,7 +10,7 @@ Scope: endpoint design only, no implementation. Builds on [SPEC.md](SPEC.md) —
   - Single resource: `{ "data": { ... } }`
   - Collection: `{ "data": [ ... ], "pagination": { "page", "page_size", "total_count", "total_pages" } }`
   - Error: `{ "error": { "code": "string", "message": "string" } }` with an appropriate 4xx/5xx status — never a raw stack trace or `str(e)` to the client.
-- **Pagination:** `page` (default 1), `page_size` (default 25, max 200) query params on every list endpoint — no unbounded collections.
+- **Pagination:** `page` (default 1), `page_size` (default 25, max 200) query params on every list endpoint — no unbounded collections. Rows that tie on a list's own order are ordered by `id`, so paging through a list returns each row exactly once. The frontend loads every page of lists that stay short (`fetchAllPages`) and shows page buttons on those that keep growing: transactions, notifications, admin users and the audit log.
 - **Reads are GET, writes are POST/PATCH/DELETE.**
 - **IDs:** UUIDs in the path, never in the request body, for identifying which record a request addresses.
 

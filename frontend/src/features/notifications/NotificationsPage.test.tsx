@@ -106,4 +106,52 @@ describe('NotificationsPage', () => {
       expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1),
     )
   })
+
+  it('pages through notifications and starts over when the filter changes', async () => {
+    server.use(
+      http.get('/api/v1/notifications', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({
+          data: [{ ...unread, title: `Notification on page ${page}` }],
+          pagination: { page, page_size: 25, total_count: 26, total_pages: 2 },
+        })
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Notification on page 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    await userEvent.click(screen.getByLabelText('Unread only'))
+    expect(await screen.findByText('Notification on page 1')).toBeInTheDocument()
+  })
+
+  it('goes back a page when the last notification on the last page is dismissed', async () => {
+    let dismissed = false
+    server.use(
+      http.get('/api/v1/notifications', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        const totalPages = dismissed ? 1 : 2
+        return HttpResponse.json({
+          data: page > totalPages ? [] : [{ ...unread, title: `Notification on page ${page}` }],
+          pagination: { page, page_size: 25, total_count: 25, total_pages: totalPages },
+        })
+      }),
+      http.delete('/api/v1/notifications/n1', () => {
+        dismissed = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByText('Notification on page 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+    expect(await screen.findByText('Notification on page 1')).toBeInTheDocument()
+    expect(screen.queryByText('No notifications.')).not.toBeInTheDocument()
+  })
 })
