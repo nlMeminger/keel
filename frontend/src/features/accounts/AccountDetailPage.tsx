@@ -6,10 +6,11 @@ import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { ACCOUNT_TYPE_META, DETAIL_FIELDS, type AccountType } from './account-types'
+import { BankUnlinkedNote, ToggleActiveButton } from './AccountActiveControls'
 import { AccountBankSection } from './AccountBankSection'
 import { EditAccountForm } from './AccountsPage'
 import { AccountTransactionsSection } from './AccountTransactionsSection'
-import { type Account, useAccount, useDeactivateAccount } from './api'
+import { type Account, useAccount } from './api'
 import { BalanceHistorySection } from './BalanceHistorySection'
 import { HoldingsSection } from './HoldingsSection'
 
@@ -35,7 +36,6 @@ export function AccountDetailPage() {
 /** Everything about one account. Each section below the details loads on its own, so one that
  * fails doesn't take the others with it. */
 function AccountDetails({ account }: { account: Account }) {
-  const deactivateAccount = useDeactivateAccount()
   const [editing, setEditing] = useState(false)
 
   const detailFields = DETAIL_FIELDS[account.account_type as AccountType] ?? []
@@ -57,17 +57,7 @@ function AccountDetails({ account }: { account: Account }) {
             <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            {account.is_active && (
-              <Button
-                size="sm"
-                variant="subtle"
-                color="red"
-                onClick={() => deactivateAccount.mutate(account.id)}
-                loading={deactivateAccount.isPending}
-              >
-                Deactivate
-              </Button>
-            )}
+            <ToggleActiveButton account={account} />
           </Group>
         )}
       </Group>
@@ -97,6 +87,7 @@ function AccountDetails({ account }: { account: Account }) {
               </Badge>
             )}
           </Group>
+          <BankUnlinkedNote account={account} />
           <Text size="xl" fw={600}>
             {formatCurrency(account.balance)}
           </Text>

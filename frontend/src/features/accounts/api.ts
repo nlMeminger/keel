@@ -72,6 +72,15 @@ export function useDeactivateAccount() {
   })
 }
 
+export function useReactivateAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<{ data: Account }>(`/accounts/${id}/reactivate`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
 export function useHoldings(accountId: string | null) {
   return useQuery({
     queryKey: ['holdings', accountId],

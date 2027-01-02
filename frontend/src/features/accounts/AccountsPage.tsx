@@ -37,9 +37,9 @@ import {
   type AccountUpdateInput,
   useAccounts,
   useCreateAccount,
-  useDeactivateAccount,
   useUpdateAccount,
 } from './api'
+import { BankUnlinkedNote, ToggleActiveButton } from './AccountActiveControls'
 import { HoldingsSection } from './HoldingsSection'
 
 const NEW_BANK_SENTINEL = '__new__'
@@ -237,7 +237,6 @@ export function EditAccountForm({ account, onClose }: { account: Account; onClos
 }
 
 export function AccountRow({ account }: { account: Account }) {
-  const deactivateAccount = useDeactivateAccount()
   const [editing, setEditing] = useState(false)
   const meta = ACCOUNT_TYPE_META[account.account_type as AccountType]
   const Icon = meta.icon
@@ -266,6 +265,7 @@ export function AccountRow({ account }: { account: Account }) {
               <Text size="xs" c="dimmed" tt="capitalize">
                 {account.account_type.replace('_', ' ')}
               </Text>
+              <BankUnlinkedNote account={account} />
             </div>
           </Group>
           <Group gap="md">
@@ -273,17 +273,7 @@ export function AccountRow({ account }: { account: Account }) {
             <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            {account.is_active && (
-              <Button
-                size="sm"
-                variant="subtle"
-                color="red"
-                onClick={() => deactivateAccount.mutate(account.id)}
-                loading={deactivateAccount.isPending}
-              >
-                Deactivate
-              </Button>
-            )}
+            <ToggleActiveButton account={account} />
           </Group>
         </Group>
       )}

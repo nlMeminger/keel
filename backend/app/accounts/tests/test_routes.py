@@ -210,6 +210,52 @@ def test_a_second_users_token_cannot_see_or_modify_the_first_users_account(
     )
 
 
+def test_reactivating_puts_a_deactivated_account_back(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]], db: DbSession
+) -> None:
+    token, _user_id = register_and_login("reactivator@example.com")
+    headers = _auth_headers(token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Checking", "account_type": "checking", "balance": "100"},
+        headers=headers,
+    ).json()["data"]["id"]
+    client.delete(f"/api/v1/accounts/{account_id}", headers=headers)
+
+    # The second call finds it active already, and changes nothing.
+    for _ in range(2):
+        resp = client.post(f"/api/v1/accounts/{account_id}/reactivate", headers=headers)
+        assert resp.status_code == 200
+        assert resp.json()["data"]["is_active"] is True
+
+    account = db.get(Account, uuid.UUID(account_id))
+    assert account is not None
+    assert account.inactive_since is None
+    listed = client.get("/api/v1/accounts", headers=headers).json()["data"]
+    assert [row["id"] for row in listed] == [account_id]
+
+
+def test_only_the_owner_can_reactivate_an_account(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    owner_token, _owner_id = register_and_login("reactivate-owner@example.com")
+    owner_headers = _auth_headers(owner_token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={"name": "Private", "account_type": "checking", "balance": "0"},
+        headers=owner_headers,
+    ).json()["data"]["id"]
+    client.delete(f"/api/v1/accounts/{account_id}", headers=owner_headers)
+    url = f"/api/v1/accounts/{account_id}/reactivate"
+
+    intruder_token, _intruder_id = register_and_login("reactivate-intruder@example.com")
+    assert client.post(url, headers=_auth_headers(intruder_token)).status_code == 404
+    assert client.post(url).status_code == 401
+
+    account = client.get(f"/api/v1/accounts/{account_id}", headers=owner_headers).json()["data"]
+    assert account["is_active"] is False
+
+
 def test_balance_history_reflects_every_balance_change(
     client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
 ) -> None:

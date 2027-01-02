@@ -47,6 +47,7 @@ const accounts = [
   account('investment', LONG_NAME, 'investment'),
   { ...account('manual', LONG_NAME, 'investment'), is_plaid_linked: false },
   { ...account('unassigned', LONG_NAME, 'credit_card'), bank_id: null, is_active: false },
+  { ...account('deactivated', LONG_NAME, 'savings'), is_active: false },
 ]
 
 const holding: Schemas['HoldingPublic'] = {

@@ -254,7 +254,7 @@ describe('AccountDetailPage', () => {
     expect(screen.getByRole('heading', { name: 'Brokerage' })).toBeInTheDocument()
   })
 
-  it('renames and deactivates the account', async () => {
+  it('renames, deactivates and reactivates the account', async () => {
     let account = creditCard
     server.use(
       http.get('/api/v1/accounts/a1', () => HttpResponse.json({ data: account })),
@@ -265,6 +265,10 @@ describe('AccountDetailPage', () => {
       http.delete('/api/v1/accounts/a1', () => {
         account = { ...account, is_active: false }
         return new HttpResponse(null, { status: 204 })
+      }),
+      http.post('/api/v1/accounts/a1/reactivate', () => {
+        account = { ...account, is_active: true }
+        return HttpResponse.json({ data: account })
       }),
     )
     renderAccountDetailPage()
@@ -277,6 +281,18 @@ describe('AccountDetailPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
     expect(await screen.findByText('deactivated')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add transaction' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reactivate' }))
+    expect(await screen.findByRole('button', { name: 'Add transaction' })).toBeInTheDocument()
+  })
+
+  it('points to linking the bank again when its bank was unlinked', async () => {
+    const data = { ...linkedInvestment, is_active: false, bank_id: null }
+    server.use(http.get('/api/v1/accounts/a1', () => HttpResponse.json({ data })))
+    renderAccountDetailPage()
+
+    expect(await screen.findByRole('link', { name: 'Link the bank again' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reactivate' })).not.toBeInTheDocument()
   })
 
   it('links a bank-linked account back to its bank', async () => {
