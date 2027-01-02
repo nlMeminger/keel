@@ -2194,6 +2194,10 @@ export interface components {
     Envelope_CategoryRuleTestResponse_: {
       data: components['schemas']['CategoryRuleTestResponse']
     }
+    /** Envelope[ExchangeTokenResponse] */
+    Envelope_ExchangeTokenResponse_: {
+      data: components['schemas']['ExchangeTokenResponse']
+    }
     /** Envelope[HoldingPublic] */
     Envelope_HoldingPublic_: {
       data: components['schemas']['HoldingPublic']
@@ -2263,6 +2267,37 @@ export interface components {
     ExchangeTokenRequest: {
       /** Public Token */
       public_token: string
+    }
+    /** ExchangeTokenResponse */
+    ExchangeTokenResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string
+      /** Is Plaid Linked */
+      is_plaid_linked: boolean
+      /** Name */
+      name: string | null
+      /** Institution Id */
+      institution_id: string | null
+      /** Institution Name */
+      institution_name: string | null
+      /** Health */
+      health: string
+      /** Last Synced At */
+      last_synced_at: string | null
+      /** Account Count */
+      account_count: number
+      /** Needs Account Match */
+      needs_account_match: boolean
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /** Sync Job Id */
+      sync_job_id: string | null
     }
     /** GoalContributionCreateRequest */
     GoalContributionCreateRequest: {
@@ -5929,7 +5964,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          'application/json': components['schemas']['Envelope_BankPublic_']
+          'application/json': components['schemas']['Envelope_ExchangeTokenResponse_']
         }
       }
       /** @description Validation Error */

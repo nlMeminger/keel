@@ -2,7 +2,9 @@
 may and may not change."""
 
 import uuid
+from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -111,3 +113,27 @@ def test_deactivating_an_unmatched_account_does_not_leave_its_bank_waiting(
         client.delete(f"/api/v1/accounts/{account.id}", headers=auth)
 
     assert client.get(path, headers=auth).json()["data"]["needs_account_match"] is False
+
+
+def test_two_overlapping_syncs_store_a_transaction_once(
+    db: OrmSession,
+    plaid: FakePlaid,  # noqa: F811
+    linked: Linked,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user, bank, item = linked
+    page = txn_page(added=[plaid_txn("checking1", "coffee", 4, day=date(2026, 3, 4))])
+    answer = plaid.transactions_sync
+
+    def _other_sync_finishes_first(request: object) -> SimpleNamespace:
+        plaid.pages = [page]
+        monkeypatch.setattr(plaid, "transactions_sync", answer)
+        sync_service.sync_transactions_for_bank(db, user, bank, item)
+        plaid.pages = [page]
+        return answer(request)
+
+    monkeypatch.setattr(plaid, "transactions_sync", _other_sync_finishes_first)
+    counts = sync_service.sync_transactions_for_bank(db, user, bank, item)
+
+    assert counts["added"] == 0
+    assert _count(db, Transaction) == 1

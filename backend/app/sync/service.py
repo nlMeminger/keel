@@ -1,4 +1,5 @@
 import logging
+import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
@@ -37,6 +38,12 @@ BankSync = Callable[[DbSession, User, Bank, PlaidItem], dict[str, int]]
 TRANSACTION_COUNTS = ("added", "modified", "removed")
 BALANCE_COUNTS = ("accounts_synced",)
 
+# Plaid's transactions_update_status values that mean more of a new bank's history is coming.
+HISTORY_PENDING = ("NOT_READY", "INITIAL_UPDATE_COMPLETE")
+# Seconds between tries while a new bank's history is pending. Plaid usually has all of it within
+# a minute, sometimes two or more; whatever is still missing then comes with a later sync.
+HISTORY_WAITS = (5, 10, 15, 30, 60)
+
 
 def _user_banks(db: DbSession, user: User) -> list[LinkedBank]:
     """Every Plaid-linked bank the user has. Manual banks have nothing to sync."""
@@ -52,9 +59,10 @@ def _user_banks(db: DbSession, user: User) -> list[LinkedBank]:
 
 def _fetch_transaction_updates(
     db: DbSession, user: User, item: PlaidItem
-) -> tuple[list[PlaidTransaction], list[PlaidTransaction], list[str], str]:
+) -> tuple[list[PlaidTransaction], list[PlaidTransaction], list[str], str | None, bool]:
     """Calls Plaid's /transactions/sync in a cursor loop until has_more is false. Returns every
-    page's added and modified transactions, the removed transactions' ids, and the new cursor."""
+    page's added and modified transactions, the removed transactions' ids, the new cursor, and
+    whether Plaid is still collecting the bank's history."""
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
     added: list[PlaidTransaction] = []
@@ -77,7 +85,9 @@ def _fetch_transaction_updates(
         removed_ids.extend(removed.transaction_id for removed in response.removed)
         cursor = response.next_cursor
         if not response.has_more:
-            return added, modified, removed_ids, cursor
+            history_pending = response.transactions_update_status.value in HISTORY_PENDING
+            # An empty cursor means Plaid has nothing yet, so the next sync is still the first.
+            return added, modified, removed_ids, cursor or None, history_pending
 
 
 def _find_by_plaid_id(db: DbSession, plaid_transaction_id: str) -> Transaction | None:
@@ -125,19 +135,31 @@ def _unseen_by_account(
     return unseen
 
 
-def sync_transactions_for_bank(
+def _sync_transactions(
     db: DbSession, user: User, bank: Bank, item: PlaidItem
-) -> dict[str, int]:
+) -> tuple[dict[str, int], bool]:
     """Applies everything Plaid reports as changed since the last sync to the shared Transaction
     table. All pages are fetched first and saved in one commit with the new cursor: a pending
     transaction's removal can arrive on an earlier page than the posted one replacing it.
 
     Does nothing while the user still has to say whether the bank's accounts are ones they had
-    before: the whole history is then imported by the first sync after that."""
+    before: the whole history is then imported by the first sync after that.
+
+    Returns the counts, and whether Plaid is still collecting the bank's history."""
     ensure_plaid_enabled(db, user)
     if relink.is_awaiting_match(db, bank.id):
-        return dict.fromkeys(TRANSACTION_COUNTS, 0)
-    plaid_added, plaid_modified, removed_ids, cursor = _fetch_transaction_updates(db, user, item)
+        return dict.fromkeys(TRANSACTION_COUNTS, 0), False
+    previous_cursor = item.cursor
+    plaid_added, plaid_modified, removed_ids, cursor, history_pending = _fetch_transaction_updates(
+        db, user, item
+    )
+    # Two syncs of one bank can overlap, e.g. a webhook's while a new bank's history is imported.
+    # The lock, held until the commit, lets one save at a time; the other finds the cursor moved
+    # and drops what it fetched, which is already stored.
+    db.refresh(item, with_for_update=True)
+    if item.cursor != previous_cursor:
+        db.commit()
+        return dict.fromkeys(TRANSACTION_COUNTS, 0), history_pending
     account_map = {
         account.plaid_account_id: account
         for account in db.scalars(select(Account).where(Account.bank_id == bank.id))
@@ -199,7 +221,28 @@ def sync_transactions_for_bank(
     item.cursor = cursor
     bank.last_synced_at = datetime.now(UTC)
     db.commit()
-    return {"added": added, "modified": modified, "removed": removed}
+    return {"added": added, "modified": modified, "removed": removed}, history_pending
+
+
+def sync_transactions_for_bank(
+    db: DbSession, user: User, bank: Bank, item: PlaidItem
+) -> dict[str, int]:
+    counts, _history_pending = _sync_transactions(db, user, bank, item)
+    return counts
+
+
+def _import_history(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> dict[str, int]:
+    """A bank's first transaction sync. Plaid starts collecting the history when the bank is
+    linked, so right after that it has none or only part of it: syncs again until it has it all,
+    or the waits run out. Each try saves what there is."""
+    totals, history_pending = _sync_transactions(db, user, bank, item)
+    for seconds in HISTORY_WAITS:
+        if not history_pending:
+            break
+        time.sleep(seconds)
+        counts, history_pending = _sync_transactions(db, user, bank, item)
+        totals = {key: totals[key] + counts[key] for key in totals}
+    return totals
 
 
 def sync_balances_for_bank(
@@ -220,7 +263,8 @@ def _full_sync(db: DbSession, user: User, bank: Bank, item: PlaidItem) -> dict[s
         accounts_synced = len(banks_service.pull_accounts_and_holdings(db, user, bank, item))
     except banks_service.HoldingsSyncError as exc:
         holdings_error = exc
-    transaction_result = sync_transactions_for_bank(db, user, bank, item)
+    sync_transactions = _import_history if item.cursor is None else sync_transactions_for_bank
+    transaction_result = sync_transactions(db, user, bank, item)
     if holdings_error is not None:
         raise holdings_error
     return {"accounts_synced": accounts_synced, **transaction_result}

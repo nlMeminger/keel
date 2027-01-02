@@ -20,6 +20,8 @@ from app.config import settings
 from app.core.encryption import decrypt
 from app.core.errors import AppError
 from app.core.plaid_client import ensure_plaid_enabled, get_plaid_client
+from app.jobs.service import create_job
+from app.sync.tasks import full_bank_sync_task
 
 logger = logging.getLogger("app.plaid_link")
 
@@ -146,3 +148,17 @@ def exchange_public_token(db: DbSession, user: User, public_token: str) -> tuple
         db.rollback()
         logger.exception("Could not pull everything for the newly linked bank %s", bank.id)
     return bank, created_item
+
+
+def start_first_sync(db: DbSession, user: User, bank: Bank) -> uuid.UUID | None:
+    """Starts the job that imports a newly linked bank's transactions, along with any accounts or
+    holdings that failed to load while linking. Returns None if it could not be started; the
+    scheduled syncs then pick the bank up."""
+    try:
+        job = create_job(db, "transaction_sync", owner_id=user.id)
+        full_bank_sync_task.delay(str(job.id), str(user.id), str(bank.id))
+    except Exception:
+        db.rollback()
+        logger.exception("Could not start the first sync of bank %s", bank.id)
+        return None
+    return job.id

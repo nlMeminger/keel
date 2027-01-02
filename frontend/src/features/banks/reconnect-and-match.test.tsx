@@ -87,7 +87,7 @@ function serve(initial: Partial<Bank>, options = nothingToMatch, linked = true) 
     ),
     record('/plaid/link-token', linkToken),
     record('/plaid/link-token/update', linkToken),
-    record('/plaid/exchange-token', update({})),
+    record('/plaid/exchange-token', () => ({ ...update({})(), sync_job_id: null })),
     record('/banks/b1/health-check', update({ health: 'healthy' })),
     record('/banks/b1/account-matches', update({ needs_account_match: false })),
     record('/banks/b1/sync', () => ({ job_id: 'j1' })),
