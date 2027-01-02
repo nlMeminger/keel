@@ -67,25 +67,32 @@ def test_month_granularity_matches_hand_computed_net_worth_across_two_months(
     ]
 
 
-def test_an_account_with_no_metrics_yet_contributes_nothing(
+def test_new_accounts_and_assets_count_from_the_day_they_are_added(
     client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
 ) -> None:
-    token, _user_id = register_and_login("net-worth-no-history@example.com")
+    """Without any later change to their values, and matching the Dashboard's net worth."""
+    token, _user_id = register_and_login("net-worth-new@example.com")
     headers = _auth_headers(token)
-    # Created but never patched — balance auto-write (4.9) never fires, so this account has
-    # no account_balance Metric at all yet.
-    client.post(
-        "/api/v1/accounts",
-        json={"name": "Checking", "account_type": "checking", "balance": "500.00"},
-        headers=headers,
-    )
+    for path, body in (
+        ("accounts", {"name": "Checking", "account_type": "checking", "balance": "500.00"}),
+        (
+            "accounts",
+            {
+                "name": "Card",
+                "account_type": "credit_card",
+                "balance": "200.00",
+                "detail": {"credit_limit": 1000},
+            },
+        ),
+        ("assets", {"name": "Car", "asset_type": "vehicle", "current_value": "9000.00"}),
+    ):
+        assert client.post(f"/api/v1/{path}", json=body, headers=headers).status_code == 201
 
-    resp = client.get(
-        "/api/v1/reports/net-worth-history",
-        params={"granularity": "day", "date_from": "2026-01-01", "date_to": "2026-01-01"},
-        headers=headers,
-    )
-    assert resp.json()["data"] == []
+    points = client.get("/api/v1/reports/net-worth-history", headers=headers).json()["data"]
+    today = datetime.now(UTC).date().isoformat()
+    assert points == [{"date": today, "net_worth": "9300.00"}]
+    summary = client.get("/api/v1/dashboard/summary", headers=headers).json()["data"]
+    assert summary["net_worth"] == "9300.00"
 
 
 def test_history_starts_at_the_first_entry_however_early_the_range_starts(

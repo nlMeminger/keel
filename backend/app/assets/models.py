@@ -12,8 +12,8 @@ from app.database import Base
 class Asset(Base):
     """A non-Plaid-linked net worth item — property, vehicles, etc. (API_SPEC.md §12).
 
-    Every current_value change writes a Metrics row the same way a manual account's balance
-    change does (4.9) — without that, /reports/net-worth-history would never include assets,
+    Creating one, and every current_value change, writes a Metrics row the same way a manual
+    account does (4.9) — without that, /reports/net-worth-history would never include assets,
     since it reconstructs net worth purely from Metrics entries."""
 
     __tablename__ = "assets"

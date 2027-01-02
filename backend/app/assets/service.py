@@ -16,7 +16,19 @@ def create_asset(
 ) -> Asset:
     asset = Asset(user_id=user.id, name=name, asset_type=asset_type, current_value=current_value)
     db.add(asset)
-    db.commit()
+    db.flush()  # the history entry needs the asset's id
+    # Starts the value history, so net worth history counts the asset from today. This commits
+    # the asset too, so neither is ever saved without the other.
+    metrics_service.create_metric(
+        db,
+        user,
+        metric_type="asset_value",
+        value=asset.current_value,
+        metric_date=datetime.now(UTC).date(),
+        note=None,
+        account_id=None,
+        asset_id=asset.id,
+    )
     db.refresh(asset)
     return asset
 

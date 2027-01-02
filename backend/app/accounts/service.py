@@ -40,7 +40,19 @@ def create_account(
         bank_id=bank_id,
     )
     db.add(account)
-    db.commit()
+    db.flush()  # the history entry needs the account's id
+    # Starts the balance history, so net worth history counts the account from today. This
+    # commits the account too, so neither is ever saved without the other.
+    metrics_service.create_metric(
+        db,
+        user,
+        metric_type="account_balance",
+        value=account.balance,
+        metric_date=datetime.now(UTC).date(),
+        note=None,
+        account_id=account.id,
+        asset_id=None,
+    )
     db.refresh(account)
     return account
 
@@ -88,17 +100,21 @@ def update_account(
 
     if name is not None:
         account.name = name
-    if account_type is not None:
-        account.account_type = account_type
     if balance is not None:
         account.balance = balance
-    if detail is not None:
-        account.detail = detail
-
-    try:
-        account.detail = validate_detail_for_type(account.account_type, account.detail)
-    except ValueError as exc:
-        raise AppError(422, "invalid_account_detail", str(exc)) from exc
+    type_changed = account_type is not None and account_type != account.account_type
+    if account_type is not None:
+        account.account_type = account_type
+    # Checked only when this request affects it. Stored details can be incomplete (a linked card
+    # whose bank reports no limit) or have extra fields (imported accounts), and checking those
+    # again would refuse an unrelated change or drop the extra fields.
+    if detail is not None or type_changed:
+        try:
+            account.detail = validate_detail_for_type(
+                account.account_type, account.detail if detail is None else detail
+            )
+        except ValueError as exc:
+            raise AppError(422, "invalid_account_detail", str(exc)) from exc
 
     db.commit()
     db.refresh(account)

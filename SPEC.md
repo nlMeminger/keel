@@ -75,9 +75,9 @@ Mapping Plaid's own (`type`, `subtype`) onto this app's fixed `account_type` set
 
 `SavingsGoal`: `target_amount`, `target_date` (nullable). Progress is the sum of its `GoalContribution` rows (`amount`, `date`, `note`), not a stored running total — manual contributions only for v1; a mode that ties a goal's progress to a linked account's live balance is a reasonable later addition, not needed now.
 
-`Asset`: `name`, `asset_type` (free-form string, same style as `Metrics.type`), `current_value`. Every value change writes a `Metrics` row the same way a manual account's balance change does (see `Metrics` below) — without this, `/reports/net-worth-history` would never actually include assets, since it reconstructs net worth purely from `Metrics` entries.
+`Asset`: `name`, `asset_type` (free-form string, same style as `Metrics.type`), `current_value`. Creating one, and every value change, writes a `Metrics` row the same way a manual account does (see `Metrics` below) — without this, `/reports/net-worth-history` would never actually include assets, since it reconstructs net worth purely from `Metrics` entries.
 
-`Metrics` carries a nullable `asset_id` alongside its existing nullable `account_id` (mutually exclusive — exactly one is set per row). Net-worth-history sums the latest `Metrics` entry per account *and* per asset, not accounts alone.
+`Metrics` carries a nullable `asset_id` alongside its existing nullable `account_id` (mutually exclusive — exactly one is set per row). Net-worth-history sums the latest `Metrics` entry per account *and* per asset, not accounts alone. Each one's first entry is written when it is created. Accounts and assets from before that was so, and without any entry, were given one dated to their last update, the earliest day their value is known to have been right.
 
 `Merchant`: `name`, `aliases` (array of raw bank-provided description strings that map to it). Purely an aliasing/grouping construct for display and search — merchant-based auto-categorization goes through `CategoryRule`, not a second `default_category_id` mechanism on `Merchant` itself (two separate auto-categorization paths would need a precedence rule between them for no real benefit).
 

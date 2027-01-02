@@ -59,10 +59,9 @@ def latest_credit_score(
 
 
 def net_worth_delta(db: DbSession, user: User, current_net_worth: Decimal) -> Decimal:
-    """Delta vs. net worth as of the end of last month, reconstructed from Metrics — if no
-    Metric exists yet before this month (e.g. a brand-new account that was never patched),
-    the prior period simply counts as 0, same no-retroactive-backfill rule net_worth_history
-    already follows.
+    """Delta vs. net worth as of the end of last month, reconstructed from Metrics. An
+    account or asset added this month has no Metric from before it, so it counts as 0 back then,
+    the same way net_worth_history leaves it out.
 
     Deactivating an account or unlinking a bank is not a change in net worth, so an account that
     counted at the end of last month and was deactivated since counts on both sides, at its last

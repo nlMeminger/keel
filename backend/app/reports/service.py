@@ -109,8 +109,7 @@ def net_worth_history(
     """Net worth per period, reconstructed purely from account_balance/asset_value Metrics
     (API_SPEC.md §15) — never from the accounts/assets tables' live current values, so a
     since-deactivated account still counts up to the day it became inactive. A period before any
-    Metric exists for a given account/asset simply doesn't count it yet (no retroactive
-    backfill)."""
+    Metric exists for a given account/asset simply doesn't count it yet."""
     period_ends = _period_end_dates(granularity, date_from, date_to)
     if not period_ends:
         return []
