@@ -368,17 +368,17 @@ def test_impossible_matches_are_refused_and_change_nothing(
     options = _options(client, auth, bank)
     new = {account["account_type"]: account["id"] for account in options["accounts"]}
     old = {account["account_type"]: account["id"] for account in options["previous_accounts"]}
-    pairs = {
+    cases: dict[str, list[tuple[str, str | None]]] = {
         # The first pair is fine, and must not be saved when the second isn't.
         "type": [(new["savings"], None), (new["investment"], old["savings"])],
         "twice": [(new["savings"], old["savings"]), (new["investment"], old["savings"])],
         "active": [(new["savings"], new["savings"])],
-    }[problem]
+    }
 
     response = client.post(
         f"/api/v1/banks/{bank.id}/account-matches",
         headers=auth,
-        json={"matches": [{"account_id": a, "previous_account_id": p} for a, p in pairs]},
+        json={"matches": [{"account_id": a, "previous_account_id": p} for a, p in cases[problem]]},
     )
 
     assert response.status_code == (404 if problem == "active" else 422)
