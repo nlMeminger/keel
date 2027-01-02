@@ -76,6 +76,7 @@ function SuggestedTransfers() {
 
 export function TransactionsPage() {
   const { data: accounts } = useAccounts({ active: true })
+  const { data: inactiveAccounts } = useAccounts({ active: false })
   const { data: categories } = useCategories('all')
   const [searchParams] = useSearchParams()
   const [filters, setFilters] = useState<TransactionFilters>({
@@ -86,6 +87,14 @@ export function TransactionsPage() {
   function updateFilter(patch: Partial<TransactionFilters>) {
     setFilters((prev) => ({ ...prev, ...patch, page: 1 }))
   }
+
+  // Linked accounts' transactions come only from the bank. Going by the accounts known to be
+  // manual means Delete stays hidden until they have loaded.
+  const manualAccountIds = new Set(
+    [...(accounts ?? []), ...(inactiveAccounts ?? [])]
+      .filter((account) => !account.is_plaid_linked)
+      .map((account) => account.id),
+  )
 
   return (
     <Stack>
@@ -132,6 +141,7 @@ export function TransactionsPage() {
       <TransactionList
         filters={filters}
         onPageChange={(page) => setFilters((prev) => ({ ...prev, page }))}
+        canDelete={(transaction) => manualAccountIds.has(transaction.account_id)}
       />
     </Stack>
   )

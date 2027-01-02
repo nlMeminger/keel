@@ -162,10 +162,14 @@ def confirm_transfer(db: DbSession, txn: Transaction, paired: Transaction) -> No
     db.commit()
 
 
-def reject_transfer(db: DbSession, txn: Transaction, paired: Transaction) -> None:
-    """Clears both sides so the same pair is never re-suggested (detection's transfer_status
-    == 'none' guard excludes anything already rejected)."""
+def reject_transfer(db: DbSession, txn: Transaction, paired: Transaction | None) -> None:
+    """Turns down a suggestion, or undoes a transfer confirmed by mistake. Clears both sides so
+    the same pair is never re-suggested (detection's transfer_status == 'none' guard excludes
+    anything already rejected). `paired` is None if the other side has been deleted since."""
     for side in (txn, paired):
+        if side is None:
+            continue
         side.paired_transaction_id = None
         side.transfer_status = "rejected"
+        _clear_confirmation(db, side)
     db.commit()
