@@ -1,5 +1,6 @@
 import { Badge, Button, Group, Stack, Text, Title } from '@mantine/core'
 import { useNavigate, useParams } from 'react-router-dom'
+import { LoadError } from '../../components/LoadError'
 import { AccountRow } from '../accounts/AccountsPage'
 import { useAccounts } from '../accounts/api'
 import {
@@ -17,7 +18,12 @@ export function BankDetailPage() {
   const { bankId = '' } = useParams<{ bankId: string }>()
   const navigate = useNavigate()
   const { data: bank, isLoading, isError } = useBank(bankId)
-  const { data: accounts, isLoading: accountsLoading } = useAccounts({ bank_id: bankId })
+  const {
+    data: accounts,
+    isLoading: accountsLoading,
+    isLoadingError: accountsFailed,
+    refetch: refetchAccounts,
+  } = useAccounts({ bank_id: bankId })
   const { sync, isSyncing, syncError } = useBankSync(bankId)
   const unlinkBank = useUnlinkBank()
 
@@ -75,7 +81,9 @@ export function BankDetailPage() {
       <Title order={2} size="h4">
         Accounts
       </Title>
-      {accountsLoading || !accounts ? (
+      {accountsFailed ? (
+        <LoadError what="accounts" onRetry={refetchAccounts} />
+      ) : accountsLoading || !accounts ? (
         <Text>Loading accounts…</Text>
       ) : accounts.length === 0 ? (
         <Text c="dimmed">No accounts pulled for this bank yet.</Text>

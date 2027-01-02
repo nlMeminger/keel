@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/render'
@@ -139,6 +140,26 @@ describe('ReportsPage', () => {
     const row = (await screen.findByText('Charge card')).closest('tr')!
     const cells = within(row).getAllByRole('cell')
     expect(cells.map((cell) => cell.textContent)).toEqual(['Charge card', '$250.00', '—', '—'])
+  })
+
+  it('keeps the other sections when one fails, and loads it on a retry', async () => {
+    mockAllReports()
+    server.use(
+      http.get('/api/v1/reports/credit-health', () => new HttpResponse(null, { status: 500 }), {
+        once: true,
+      }),
+    )
+    renderWithProviders(<ReportsPage />)
+
+    expect(await screen.findByText('Failed to load credit health.')).toBeInTheDocument()
+    expect(await screen.findByText('$5,800.00')).toBeInTheDocument()
+    expect(await screen.findByText('Groceries')).toBeInTheDocument()
+    expect(await screen.findByText('VTI')).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Rewards card')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('renders empty states for a brand-new user without erroring', async () => {

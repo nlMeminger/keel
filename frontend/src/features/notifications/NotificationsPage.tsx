@@ -1,6 +1,7 @@
 import { Button, Checkbox, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconBell } from '@tabler/icons-react'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { PageControls } from '../../components/PageControls'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import {
@@ -62,7 +63,12 @@ function NotificationRow({ notification }: { notification: Notification }) {
 export function NotificationsPage() {
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [page, setPage] = useState(1)
-  const { data: notifications, isLoading } = useNotifications(unreadOnly, page)
+  const {
+    data: notifications,
+    isLoading,
+    isLoadingError,
+    refetch,
+  } = useNotifications(unreadOnly, page)
 
   return (
     <Stack>
@@ -77,7 +83,9 @@ export function NotificationsPage() {
           }}
         />
       </Group>
-      {isLoading || !notifications ? (
+      {isLoadingError ? (
+        <LoadError what="notifications" onRetry={refetch} />
+      ) : isLoading || !notifications ? (
         <Text>Loading notifications…</Text>
       ) : notifications.data.length === 0 ? (
         <Text c="dimmed">No notifications.</Text>

@@ -16,6 +16,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconChartPie } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useCategories } from '../categories/api'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../../lib/semantic-colors'
@@ -144,14 +145,16 @@ function BudgetRow({ budget, categoryName }: { budget: Budget; categoryName: str
 
 export function BudgetsPage() {
   const { data: categories } = useCategories('all')
-  const { data: budgets, isLoading } = useBudgets()
+  const { data: budgets, isLoading, isLoadingError, refetch } = useBudgets()
   const categoryNames = new Map((categories ?? []).map((c) => [c.id, c.primary_category]))
 
   return (
     <Stack>
       <Title order={1}>Budgets</Title>
       <CreateBudgetForm />
-      {isLoading || !budgets ? (
+      {isLoadingError ? (
+        <LoadError what="budgets" onRetry={refetch} />
+      ) : isLoading || !budgets ? (
         <Text>Loading budgets…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

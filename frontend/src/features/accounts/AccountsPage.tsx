@@ -17,6 +17,7 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
@@ -293,7 +294,12 @@ export function AccountRow({ account }: { account: Account }) {
 
 export function AccountsPage() {
   const [showInactive, setShowInactive] = useState(false)
-  const { data: accounts, isLoading } = useAccounts({ active: !showInactive })
+  const {
+    data: accounts,
+    isLoading,
+    isLoadingError,
+    refetch,
+  } = useAccounts({ active: !showInactive })
 
   const totals = (accounts ?? []).reduce(
     (acc, account) => {
@@ -354,7 +360,9 @@ export function AccountsPage() {
         checked={showInactive}
         onChange={(e) => setShowInactive(e.target.checked)}
       />
-      {isLoading || !accounts ? (
+      {isLoadingError ? (
+        <LoadError what="accounts" onRetry={refetch} />
+      ) : isLoading || !accounts ? (
         <Text>Loading accounts…</Text>
       ) : (
         <Stack gap="lg">
