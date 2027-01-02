@@ -233,3 +233,24 @@ def test_a_broken_pair_without_a_new_match(
 
     other = _txn(db, "in")
     assert (other.transfer_status, other.is_transfer) == (status, confirmed)
+
+
+def test_an_undone_transfer_stays_undone_through_posting(
+    client: TestClient, db: OrmSession, auth: Auth, fake_plaid: FakePlaid
+) -> None:
+    _confirm(client, auth, _txn(db, "out"))
+    assert _spending(client, auth) == 0
+    response = client.patch(
+        f"/api/v1/transactions/{_txn(db, 'in').id}",
+        headers=auth,
+        json={"transfer_status": "rejected"},
+    )
+    assert response.status_code == 200
+    fake_plaid.pages["checking"] = _posted()
+
+    sync_all_banks_transactions(db)
+
+    for side in (_txn(db, "out-posted"), _txn(db, "in")):
+        assert (side.transfer_status, side.is_transfer) == ("rejected", False)
+        assert side.paired_transaction_id is None
+    assert _spending(client, auth) == 500

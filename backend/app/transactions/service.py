@@ -163,22 +163,30 @@ def update_transaction(
         txn.notes = notes
     db.commit()
 
-    # transfer_status resolves a pending suggestion (confirm/reject) — handled last since it
-    # touches the paired transaction too, after this side's other fields are already saved.
+    # transfer_status confirms or rejects a suggestion, or rejects (undoes) a confirmed transfer —
+    # handled last since it touches the paired transaction too, after this side's other fields
+    # are already saved.
     if fields.get("transfer_status") is not None:
         new_status = fields["transfer_status"]
         assert new_status in ("confirmed", "rejected")
-        if txn.transfer_status != "suggested" or txn.paired_transaction_id is None:
-            raise AppError(
-                409,
-                "no_transfer_suggestion",
-                "This transaction has no pending transfer suggestion.",
-            )
-        paired = db.get(Transaction, txn.paired_transaction_id)
-        assert paired is not None
+        paired = (
+            db.get(Transaction, txn.paired_transaction_id)
+            if txn.paired_transaction_id is not None
+            else None
+        )
         if new_status == "confirmed":
+            if txn.transfer_status != "suggested" or paired is None:
+                raise AppError(
+                    409,
+                    "no_transfer_suggestion",
+                    "This transaction has no pending transfer suggestion.",
+                )
             confirm_transfer(db, txn, paired)
         else:
+            if txn.transfer_status not in ("suggested", "confirmed"):
+                raise AppError(
+                    409, "no_transfer", "This transaction is not a suggested or confirmed transfer."
+                )
             reject_transfer(db, txn, paired)
 
     budgets_service.notify_threshold_crossings_for_user(db, user)
