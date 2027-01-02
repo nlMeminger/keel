@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Callable
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 from sqlalchemy import update
@@ -328,3 +329,67 @@ def test_linked_accounts_balance_cannot_be_edited_but_its_name_can(
     assert renamed.json()["data"]["balance"] == "100.00"
     history = client.get(f"{url}/balance-history", headers=headers).json()["data"]
     assert history == []
+
+
+def test_renaming_leaves_incomplete_or_extra_details_alone(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]], db: DbSession
+) -> None:
+    """A linked card whose bank reports no limit, and an imported account with fields the app
+    has no schema for. Neither can be made through the API, so they are added directly."""
+    token, user_id = register_and_login("rename-details@example.com")
+    headers = _auth_headers(token)
+    card, loan, imported = (
+        Account(
+            user_id=user_id,
+            name="Old name",
+            account_type=account_type,
+            balance=Decimal("50.00"),
+            detail=detail,
+            is_plaid_linked=True,
+        )
+        for account_type, detail in (
+            ("credit_card", {}),
+            ("loan", {}),
+            ("savings", {"mask": "0000", "interest_rate": 1.5}),
+        )
+    )
+    db.add_all([card, loan, imported])
+    db.commit()
+
+    for account in (card, loan, imported):
+        resp = client.patch(
+            f"/api/v1/accounts/{account.id}",
+            # Sending the type it already has isn't a change of type.
+            json={"name": "New name", "account_type": account.account_type},
+            headers=headers,
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"]["name"] == "New name"
+        assert resp.json()["data"]["detail"] == account.detail
+
+
+def test_invalid_details_are_refused_with_a_readable_message(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    token, _user_id = register_and_login("bad-details@example.com")
+    headers = _auth_headers(token)
+    account_id = client.post(
+        "/api/v1/accounts",
+        json={
+            "name": "Card",
+            "account_type": "credit_card",
+            "balance": "0",
+            "detail": {"credit_limit": 1000},
+        },
+        headers=headers,
+    ).json()["data"]["id"]
+    url = f"/api/v1/accounts/{account_id}"
+
+    resp = client.patch(url, json={"detail": {"apr": 20}}, headers=headers)
+    assert resp.status_code == 422
+    assert resp.json()["error"] == {
+        "code": "invalid_account_detail",
+        "message": "Credit limit: field required",
+    }
+    detail = client.get(url, headers=headers).json()["data"]["detail"]
+    assert detail == {"credit_limit": 1000, "apr": None}

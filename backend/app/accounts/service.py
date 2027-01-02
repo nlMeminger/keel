@@ -88,17 +88,21 @@ def update_account(
 
     if name is not None:
         account.name = name
-    if account_type is not None:
-        account.account_type = account_type
     if balance is not None:
         account.balance = balance
-    if detail is not None:
-        account.detail = detail
-
-    try:
-        account.detail = validate_detail_for_type(account.account_type, account.detail)
-    except ValueError as exc:
-        raise AppError(422, "invalid_account_detail", str(exc)) from exc
+    type_changed = account_type is not None and account_type != account.account_type
+    if account_type is not None:
+        account.account_type = account_type
+    # Checked only when this request affects it. Stored details can be incomplete (a linked card
+    # whose bank reports no limit) or have extra fields (imported accounts), and checking those
+    # again would refuse an unrelated change or drop the extra fields.
+    if detail is not None or type_changed:
+        try:
+            account.detail = validate_detail_for_type(
+                account.account_type, account.detail if detail is None else detail
+            )
+        except ValueError as exc:
+            raise AppError(422, "invalid_account_detail", str(exc)) from exc
 
     db.commit()
     db.refresh(account)

@@ -58,12 +58,18 @@ _DETAIL_SCHEMAS: dict[str, type[BaseModel]] = {
 
 
 def validate_detail_for_type(account_type: str, detail: dict[str, object]) -> dict[str, object]:
-    """Validates `detail` against its account_type's schema, raising ValueError on mismatch."""
+    """Validates `detail` against its account_type's schema. Raises ValueError on mismatch, with a
+    message fit to show the user, e.g. "Credit limit: field required"."""
     schema = _DETAIL_SCHEMAS[account_type]
     try:
         validated = schema.model_validate(detail)
     except ValidationError as exc:
-        raise ValueError(f"detail is invalid for account_type '{account_type}': {exc}") from exc
+        problems = [
+            f"{str(error['loc'][0]).replace('_', ' ').capitalize()}: "
+            f"{error['msg'][0].lower()}{error['msg'][1:]}"
+            for error in exc.errors()
+        ]
+        raise ValueError("; ".join(problems)) from exc
     return validated.model_dump(mode="json")
 
 
