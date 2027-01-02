@@ -13,6 +13,7 @@ import {
 } from './api'
 import { AccountMatching } from './AccountMatching'
 import { ReconnectButton } from './ReconnectButton'
+import { RelinkNotice } from './RelinkNotice'
 
 export function BankDetailPage() {
   const { bankId = '' } = useParams<{ bankId: string }>()
@@ -71,6 +72,12 @@ export function BankDetailPage() {
           Unlink
         </Button>
       </Group>
+      <RelinkNotice bank={bank} />
+      {unlinkBank.isError && (
+        <Text role="alert" c="red" size="sm">
+          Could not unlink: {unlinkBank.error.message}
+        </Text>
+      )}
       {syncError && (
         <Text role="alert" c="red" size="sm">
           {syncError}

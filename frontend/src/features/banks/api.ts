@@ -16,17 +16,19 @@ type BankSyncResponse = components['schemas']['BankSyncResponse']
 
 // `health` is a free-form string server-side (SPEC.md §5), not a real enum — this is just
 // the fixed set the backend actually writes, for indexing the color/label maps below.
-export type BankHealth = 'healthy' | 'needs_reauth' | 'error'
+export type BankHealth = 'healthy' | 'needs_reauth' | 'needs_relink' | 'error'
 
 export const BANK_HEALTH_COLOR: Record<BankHealth, string> = {
   healthy: POSITIVE_COLOR,
   needs_reauth: NEGATIVE_COLOR,
+  needs_relink: NEGATIVE_COLOR,
   error: 'red',
 }
 
 export const BANK_HEALTH_LABEL: Record<BankHealth, string> = {
   healthy: 'Healthy',
   needs_reauth: 'Needs reauth',
+  needs_relink: 'Needs relinking',
   error: 'Error',
 }
 

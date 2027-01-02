@@ -119,7 +119,7 @@ const pages: PageCase[] = [
           await expect(closed).toHaveCount(left - 1)
         }
         await expect(page.getByRole('link', { name: LONG_NAME }).last()).toBeVisible()
-        await expect(page.getByRole('link', { name: 'Bank details' })).toHaveCount(2)
+        await expect(page.getByRole('link', { name: 'Bank details' })).toHaveCount(3)
       },
       ...dialog('Add bank manually'),
       'reconnecting fails': reconnectFails,

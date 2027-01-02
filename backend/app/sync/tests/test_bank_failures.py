@@ -37,6 +37,7 @@ def _user(db: OrmSession, user_id: uuid.UUID) -> User:
     ("error", "code", "health"),
     [
         (plaid_error("ITEM_LOGIN_REQUIRED"), "item_login_required", "needs_reauth"),
+        (plaid_error("ITEM_NOT_FOUND"), "item_not_found", "needs_relink"),
         (plaid_error("INSTITUTION_DOWN"), "plaid_error", "error"),
         # Not a Plaid answer, e.g. the network is down: says nothing about the bank itself.
         (ConnectionError("no route"), "internal_error", "healthy"),
@@ -91,14 +92,30 @@ def test_a_bank_needing_reauth_notifies_its_owner_once(
     assert len(db.scalars(select(Notification)).all()) == 2
 
 
-def test_a_successful_sync_clears_an_error(
+def test_a_bank_whose_connection_is_gone_notifies_its_owner_once(
     db: OrmSession, register_and_login: Register, fake_plaid: FakePlaid
+) -> None:
+    _token, user_id = register_and_login("relink-once@example.com")
+    bank = link_bank(db, user_id, "gone")
+    for code in ("ITEM_NOT_FOUND", "ITEM_NOT_FOUND", "INSTITUTION_DOWN", "ITEM_NOT_FOUND"):
+        fake_plaid.errors["gone"] = plaid_error(code)
+        sync_all_banks_balances(db)
+        assert bank.health == "needs_relink"
+
+    [notification] = db.scalars(select(Notification))
+    assert notification.type == "bank_needs_relink"
+    assert notification.title == "gone needs to be linked again"
+
+
+@pytest.mark.parametrize("code", ["INSTITUTION_DOWN", "ITEM_NOT_FOUND"])
+def test_a_successful_sync_clears_an_error(
+    db: OrmSession, register_and_login: Register, fake_plaid: FakePlaid, code: str
 ) -> None:
     _token, user_id = register_and_login("error-clears@example.com")
     bank = link_bank(db, user_id, "flaky")
-    fake_plaid.errors["flaky"] = plaid_error("INSTITUTION_DOWN")
+    fake_plaid.errors["flaky"] = plaid_error(code)
     sync_all_banks_balances(db)
-    assert bank.health == "error"
+    assert bank.health != "healthy"
 
     del fake_plaid.errors["flaky"]
     sync_all_banks_balances(db)

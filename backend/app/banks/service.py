@@ -36,6 +36,18 @@ T = TypeVar("T")
 
 logger = logging.getLogger("app.banks")
 
+# The health states only the user can fix: what the bank "needs", and the notification's body.
+BANK_HEALTH_ACTIONS = {
+    "needs_reauth": (
+        "you to log in again",
+        "Its accounts and transactions may stop updating until you do.",
+    ),
+    "needs_relink": (
+        "to be linked again",
+        "Its connection was removed, so nothing updates. Unlink it, then link it again.",
+    ),
+}
+
 
 class HoldingsSyncError(AppError):
     """Plaid refused the holdings request, after the accounts themselves were saved. Keeps the
@@ -371,20 +383,25 @@ def remove_plaid_item(db: DbSession, user_id: uuid.UUID, item: PlaidItem) -> Non
     must still run for a user whose Plaid access an admin already disabled).
 
     Idempotent on removed_at: calling Plaid's item/remove twice on the same access_token is
-    a real error on Plaid's side (ITEM_NOT_FOUND) — skipping the call once already removed
-    avoids ever hitting that, covering a retried request that raced ahead of the first
-    attempt's commit.
+    a real error on Plaid's side (ITEM_NOT_FOUND), so the call is skipped once already removed.
+
+    That error counts as success: the item can also be gone because the user revoked access at
+    Plaid or their bank, or because an earlier attempt was cut off before its commit.
     """
     if item.removed_at is not None:
         return
     access_token = decrypt(item.access_token)
     client = get_plaid_client()
-    call_plaid(
-        db,
-        user_id,
-        "item_remove",
-        lambda: client.item_remove(ItemRemoveRequest(access_token=access_token)),
-    )
+    try:
+        call_plaid(
+            db,
+            user_id,
+            "item_remove",
+            lambda: client.item_remove(ItemRemoveRequest(access_token=access_token)),
+        )
+    except AppError as exc:
+        if exc.code != "item_not_found":
+            raise
     item.removed_at = datetime.now(UTC)
     db.commit()
 
@@ -454,28 +471,29 @@ def get_bank_any_owner(db: DbSession, bank_id: uuid.UUID) -> tuple[Bank, PlaidIt
 
 def set_bank_health(db: DbSession, bank_id: uuid.UUID, health: str) -> None:
     """The one place `Bank.health` changes, for webhooks, syncs and the admin check alike.
-    Creates a notification only when the bank goes from not needing reauth to needing it, so a
+    Creates a notification only when the bank starts needing a new login or a new link, so a
     bank that keeps failing doesn't notify on every sync.
 
-    `error` never replaces `needs_reauth`: the login is still what has to be fixed, and losing
-    that state would notify again on the next login failure."""
+    `error` never replaces `needs_reauth` or `needs_relink`: that is still what has to be fixed,
+    and losing the state would notify again on the next such failure."""
     stmt = update(Bank).where(Bank.id == bank_id, Bank.health != health)
     if health == "error":
-        stmt = stmt.where(Bank.health != "needs_reauth")
+        stmt = stmt.where(Bank.health.not_in(BANK_HEALTH_ACTIONS))
     # One conditional UPDATE rather than read-then-write: of two syncs failing at the same
     # moment, only one gets a row back, so only one notifies.
     changed = db.execute(
         stmt.values(health=health).returning(Bank.owner_id, Bank.plaid_item_id)
     ).one_or_none()
-    if changed is not None and health == "needs_reauth":
+    if changed is not None and health in BANK_HEALTH_ACTIONS:
         item = db.get(PlaidItem, changed.plaid_item_id)
         assert item is not None  # only a Plaid-linked bank ever gets a health signal
+        action, body = BANK_HEALTH_ACTIONS[health]
         notifications_service.create_notification(
             db,
             changed.owner_id,
-            "bank_needs_reauth",
-            title=f"{item.institution_name} needs you to log in again",
-            body="Its accounts and transactions may stop updating until you do.",
+            f"bank_{health}",
+            title=f"{item.institution_name} needs {action}",
+            body=body,
             related_type="bank",
             related_id=bank_id,
         )
@@ -491,12 +509,18 @@ def check_bank_health(db: DbSession, bank: Bank, item: PlaidItem) -> str:
     able to check a bank's health even for a user whose Plaid access they've already disabled."""
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
-    response = call_plaid(
-        db,
-        bank.owner_id,
-        "item_get",
-        lambda: client.item_get(ItemGetRequest(access_token=access_token)),
-    )
+    try:
+        response = call_plaid(
+            db,
+            bank.owner_id,
+            "item_get",
+            lambda: client.item_get(ItemGetRequest(access_token=access_token)),
+        )
+    except AppError as exc:
+        if exc.code != "item_not_found":
+            raise
+        set_bank_health(db, bank.id, "needs_relink")
+        return bank.health
     error = response.item.error
     if error is None:
         set_bank_health(db, bank.id, "healthy")
