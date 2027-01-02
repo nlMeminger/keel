@@ -87,6 +87,14 @@ def deactivate_account(
     service.deactivate_account(db, user, account_id)
 
 
+@router.post("/{account_id}/reactivate", response_model=Envelope[AccountPublic])
+def reactivate_account(
+    account_id: uuid.UUID, db: DbSession = Depends(get_db), user: User = Depends(get_current_user)
+) -> dict[str, AccountPublic]:
+    account = service.reactivate_account(db, user, account_id)
+    return {"data": AccountPublic.model_validate(account)}
+
+
 @router.get("/{account_id}/balance-history")
 def account_balance_history(
     account_id: uuid.UUID,
