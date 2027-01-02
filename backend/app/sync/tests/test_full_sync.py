@@ -1,0 +1,89 @@
+"""One bank's "Sync now": what a partial failure, a deactivated account or an overlapping sync
+may and may not change."""
+
+import uuid
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session as OrmSession
+
+from app.accounts.models import Account
+from app.auth.models import User
+from app.banks.models import Bank, PlaidItem
+from app.banks.service import pull_accounts_and_holdings
+from app.banks.tests.conftest import link_bank
+from app.holdings.models import Holding
+from app.metrics.models import Metric
+from app.sync import service as sync_service
+from app.sync.tests.conftest import plaid_txn, txn_page
+from app.sync.tests.test_relink import FakePlaid, login, plaid  # noqa: F401
+from app.transactions.models import Transaction
+
+Auth = dict[str, str]
+Linked = tuple[User, Bank, PlaidItem]
+
+
+@pytest.fixture
+def linked(db: OrmSession, plaid: FakePlaid, login: tuple[Auth, uuid.UUID]) -> Linked:  # noqa: F811
+    bank = link_bank(db, login[1])
+    sync_service.full_bank_sync(db, *bank)
+    return bank
+
+
+def _count(db: OrmSession, model: type) -> int:
+    return db.scalar(select(func.count()).select_from(model)) or 0
+
+
+def test_a_deactivated_account_stays_deactivated_after_every_kind_of_sync(
+    client: TestClient,
+    db: OrmSession,
+    plaid: FakePlaid,  # noqa: F811
+    login: tuple[Auth, uuid.UUID],  # noqa: F811
+    linked: Linked,
+) -> None:
+    user, bank, _item = linked
+    accounts = db.scalars(select(Account)).all()
+    for account in accounts:
+        assert client.delete(f"/api/v1/accounts/{account.id}", headers=login[0]).status_code == 204
+    history = _count(db, Metric)
+    plaid.set_account("checking1", 1)
+    plaid.holdings = []
+    plaid.pages = [txn_page(added=[plaid_txn("checking1", "coffee", 4)])]
+
+    sync_service.full_bank_sync(db, *linked)
+    sync_service.sync_balances_for_user(db, user, bank.id)
+    sync_service.sync_transactions_for_user(db, user, None)
+    sync_service.sync_all_banks_balances(db)
+    sync_service.sync_all_banks_transactions(db)
+
+    for account in accounts:
+        db.refresh(account)
+        assert not account.is_active
+        assert account.inactive_since is not None
+    # Its balance, balance history and holdings stop too. Transactions are still spending.
+    assert {account.balance for account in accounts} == {Decimal(1000), Decimal(500)}
+    assert (_count(db, Metric), _count(db, Holding)) == (history, 1)
+    assert _count(db, Transaction) == 1
+
+
+def test_deactivating_an_unmatched_account_does_not_leave_its_bank_waiting(
+    client: TestClient,
+    db: OrmSession,
+    plaid: FakePlaid,  # noqa: F811
+    login: tuple[Auth, uuid.UUID],  # noqa: F811
+    linked: Linked,
+) -> None:
+    auth, user_id = login
+    client.delete(f"/api/v1/banks/{linked[1].id}", headers=auth)
+    plaid.relink()
+    user, bank, item = link_bank(db, user_id)
+    accounts = pull_accounts_and_holdings(db, user, bank, item)
+    path = f"/api/v1/banks/{bank.id}"
+    assert client.get(path, headers=auth).json()["data"]["needs_account_match"] is True
+
+    for account in accounts:
+        client.delete(f"/api/v1/accounts/{account.id}", headers=auth)
+
+    assert client.get(path, headers=auth).json()["data"]["needs_account_match"] is False

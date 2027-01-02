@@ -13,7 +13,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 
 from app.accounts.models import Account
-from app.auth.models import User
 from app.banks import service as banks_service
 from app.banks.models import Bank
 from app.banks.tests.conftest import FakePlaid as FakeAccounts
@@ -470,16 +469,3 @@ def test_deactivating_again_keeps_the_first_date(
     assert client.delete(f"/api/v1/accounts/{account.id}", headers=auth).status_code == 204
     db.refresh(account)
     assert account.inactive_since == date(2026, 1, 1)
-
-
-def test_a_synced_account_that_comes_back_counts_again(
-    client: TestClient, db: OrmSession, plaid: FakePlaid, login: tuple[Auth, uuid.UUID]
-) -> None:
-    auth, user_id = login
-    bank = _link(client, db, login)
-    checking = db.scalar(select(Account).where(Account.plaid_account_id == "checking1"))
-    assert checking is not None and db.get(User, user_id) is not None
-    client.delete(f"/api/v1/accounts/{checking.id}", headers=auth)
-    _sync(client, auth, bank)
-    db.refresh(checking)
-    assert (checking.is_active, checking.inactive_since) == (True, None)

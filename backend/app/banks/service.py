@@ -185,7 +185,9 @@ def pull_accounts_and_holdings(
     """Pulls the current account list (and, for any investment accounts, holdings) from
     Plaid and upserts them into the same Account/Holding tables Phase 4 built for manual
     entry — idempotent on Plaid's own account_id, so this is safe to call again on every
-    later balance/transaction sync (7.4/7.5), not just once at link time."""
+    later balance/transaction sync (7.4/7.5), not just once at link time.
+
+    An account the user deactivated is left exactly as it was."""
     ensure_plaid_enabled(db, user)
     client = get_plaid_client()
     access_token = decrypt(item.access_token)
@@ -211,6 +213,8 @@ def pull_accounts_and_holdings(
         existing = db.scalar(
             select(Account).where(Account.plaid_account_id == plaid_account.account_id)
         )
+        if existing is not None and not existing.is_active and existing.bank_id == bank.id:
+            continue  # deactivated by the user; unlinking a bank clears bank_id instead
         if existing is not None:
             balance_changed = existing.balance != balance
             existing.name = plaid_account.name
