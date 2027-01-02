@@ -182,7 +182,7 @@ function CreateAccountForm() {
 
 /** Edit form for one account. It is only on the page while editing, so each time Edit is opened
  * it starts from the values shown at that moment. */
-function EditAccountForm({ account, onClose }: { account: Account; onClose: () => void }) {
+export function EditAccountForm({ account, onClose }: { account: Account; onClose: () => void }) {
   const updateAccount = useUpdateAccount()
   // Kept as it was on opening: `account` itself can be refreshed while the form is open.
   const [original] = useState(account)
@@ -287,7 +287,9 @@ export function AccountRow({ account }: { account: Account }) {
           </Group>
         </Group>
       )}
-      {account.account_type === 'investment' && <HoldingsSection accountId={account.id} />}
+      {account.account_type === 'investment' && (
+        <HoldingsSection accountId={account.id} isLinked={account.is_plaid_linked} />
+      )}
     </Paper>
   )
 }

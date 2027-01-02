@@ -57,6 +57,11 @@ const checking = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
+const emptyPage = {
+  data: [],
+  pagination: { page: 1, page_size: 25, total_count: 0, total_pages: 1 },
+}
+
 describe('BankDetailPage', () => {
   beforeEach(() =>
     server.use(
@@ -125,6 +130,9 @@ describe('BankDetailPage', () => {
         }),
       ),
       http.get('/api/v1/accounts/a1', () => HttpResponse.json({ data: checking })),
+      http.get('/api/v1/accounts/a1/balance-history', () => HttpResponse.json(emptyPage)),
+      http.get('/api/v1/transactions', () => HttpResponse.json(emptyPage)),
+      http.get('/api/v1/categories', () => HttpResponse.json(emptyPage)),
     )
     renderBankDetailPage()
 

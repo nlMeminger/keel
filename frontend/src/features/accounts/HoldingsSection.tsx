@@ -79,7 +79,9 @@ function HoldingRow({ holding, accountId }: { holding: Holding; accountId: strin
   )
 }
 
-export function HoldingsSection({ accountId }: { accountId: string }) {
+/** An investment account's holdings. A bank-linked account's come from the bank, and the API refuses
+ * to add more, so it gets a note instead of the form. */
+export function HoldingsSection({ accountId, isLinked }: { accountId: string; isLinked: boolean }) {
   const { data: holdings, isLoading, isLoadingError, refetch } = useHoldings(accountId)
   const createHolding = useCreateHolding(accountId)
 
@@ -108,34 +110,45 @@ export function HoldingsSection({ accountId }: { accountId: string }) {
       <Title order={4} size="h6">
         Holdings
       </Title>
-      <form onSubmit={handleAdd}>
-        <Group align="flex-end">
-          <TextInput
-            placeholder="Symbol"
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            required
-          />
-          <TextInput
-            placeholder="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <TextInput
-            placeholder="Quantity"
-            type="number"
-            step="0.000001"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            required
-          />
-          <MoneyInput placeholder="Cost basis" value={costBasis} onChange={setCostBasis} required />
-          <Button type="submit" loading={createHolding.isPending}>
-            Add holding
-          </Button>
-        </Group>
-      </form>
+      {isLinked ? (
+        <Text size="sm" c="dimmed">
+          These holdings come from your bank.
+        </Text>
+      ) : (
+        <form onSubmit={handleAdd}>
+          <Group align="flex-end">
+            <TextInput
+              placeholder="Symbol"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              required
+            />
+            <TextInput
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+            <TextInput
+              placeholder="Quantity"
+              type="number"
+              step="0.000001"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              required
+            />
+            <MoneyInput
+              placeholder="Cost basis"
+              value={costBasis}
+              onChange={setCostBasis}
+              required
+            />
+            <Button type="submit" loading={createHolding.isPending}>
+              Add holding
+            </Button>
+          </Group>
+        </form>
+      )}
       {createHolding.isError && (
         <Text role="alert" c="red" size="sm">
           {createHolding.error instanceof ApiError

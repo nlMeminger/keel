@@ -7,6 +7,7 @@ export type Account = components['schemas']['AccountPublic']
 export type AccountCreateInput = components['schemas']['AccountCreateRequest']
 export type AccountUpdateInput = components['schemas']['AccountUpdateRequest']
 export type Holding = components['schemas']['HoldingPublic']
+export type BalanceEntry = components['schemas']['MetricPublic']
 export type HoldingCreateInput = components['schemas']['HoldingCreateRequest']
 export type HoldingUpdateInput = components['schemas']['HoldingUpdateRequest']
 
@@ -27,6 +28,18 @@ export function useAccount(accountId: string) {
     queryKey: ['accounts', accountId],
     enabled: accountId !== '',
     queryFn: () => apiFetch<{ data: Account }>(`/accounts/${accountId}`).then((r) => r.data),
+  })
+}
+
+/** Every recorded balance of the account, newest first. A day can have several entries, and the
+ * first one listed is that day's final balance. */
+export function useBalanceHistory(accountId: string) {
+  return useQuery({
+    queryKey: ['accounts', accountId, 'balance-history'],
+    queryFn: () =>
+      apiFetch<{ data: BalanceEntry[] }>(`/accounts/${accountId}/balance-history`).then(
+        (r) => r.data,
+      ),
   })
 }
 

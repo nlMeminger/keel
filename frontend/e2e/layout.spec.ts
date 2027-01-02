@@ -151,7 +151,26 @@ const pages: PageCase[] = [
     route: '/accounts/:accountId',
     url: '/accounts/investment',
     heading: LONG_NAME,
-    states: setValue,
+    states: {
+      ...setValue,
+      ...refusedSave('Account name'),
+      'reconnecting fails': reconnectFails,
+      'every section failed to load': async (page) => {
+        await page.route(/\/api\/v1\/(transactions|banks|accounts\/investment\/)/, (route) =>
+          route.fulfill({ status: 500 }),
+        )
+        await page.reload()
+        await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(4, {
+          timeout: 12_000,
+        })
+      },
+      'manual account, Add transaction dialog': async (page) => {
+        await page.goto('/accounts/manual')
+        await expect(page.getByRole('button', { name: 'Add holding' })).toBeVisible()
+        await expectNoOverflow(page)
+        await openDialog(page, 'Add transaction')
+      },
+    },
   },
   {
     route: '/assets',
