@@ -2051,9 +2051,9 @@ export interface components {
       /** Balance */
       balance: string
       /** Credit Limit */
-      credit_limit: string
+      credit_limit: string | null
       /** Utilization */
-      utilization: string
+      utilization: string | null
     }
     /** CreditHealthResponse */
     CreditHealthResponse: {

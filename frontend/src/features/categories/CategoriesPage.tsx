@@ -13,6 +13,7 @@ import {
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { ApiError } from '../../lib/api-client'
 import {
   type Category,
@@ -161,8 +162,9 @@ function CustomCategoryRow({
 }
 
 export function CategoriesPage() {
-  const { data: systemCategories } = useCategories('system')
-  const { data: customCategories, isLoading } = useCategories('custom')
+  const system = useCategories('system')
+  const systemCategories = system.data
+  const { data: customCategories, isLoading, isLoadingError, refetch } = useCategories('custom')
   const allCategories = [...(systemCategories ?? []), ...(customCategories ?? [])]
 
   return (
@@ -173,6 +175,7 @@ export function CategoriesPage() {
       <Title order={2} size="h4">
         System categories
       </Title>
+      {system.isLoadingError && <LoadError what="system categories" onRetry={system.refetch} />}
       <Group gap="xs">
         {(systemCategories ?? []).map((category) => (
           <Badge key={category.id} variant="light" size="lg">
@@ -184,7 +187,9 @@ export function CategoriesPage() {
       <Title order={2} size="h4">
         Your categories
       </Title>
-      {isLoading || !customCategories ? (
+      {isLoadingError ? (
+        <LoadError what="your categories" onRetry={refetch} />
+      ) : isLoading || !customCategories ? (
         <Text>Loading categories…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

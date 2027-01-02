@@ -11,6 +11,7 @@ import {
 } from '@mantine/core'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { LoadError } from '../../../components/LoadError'
 import { ApiError } from '../../../lib/api-client'
 import { POSITIVE_COLOR } from '../../../lib/semantic-colors'
 import { UsernameInput } from '../../auth/UsernameInput'
@@ -27,7 +28,7 @@ import {
 export function UserDetailPage() {
   const { userId } = useParams<{ userId: string }>()
   const navigate = useNavigate()
-  const { data: user, isLoading, isError } = useAdminUser(userId ?? '')
+  const { data: user, isLoading, isLoadingError, refetch } = useAdminUser(userId ?? '')
   const updateUser = useUpdateAdminUser(userId ?? '')
   // Separate from updateUser so a refused username isn't reported as a failed suspend.
   const updateUsername = useUpdateAdminUser(userId ?? '')
@@ -51,15 +52,9 @@ export function UserDetailPage() {
     }
   }, [user])
 
+  if (isLoadingError) return <LoadError what="user" onRetry={refetch} />
   if (isLoading || !user) {
     return <Text>Loading user…</Text>
-  }
-  if (isError) {
-    return (
-      <Text role="alert" c="red">
-        Failed to load user.
-      </Text>
-    )
   }
 
   function handleUsernameSubmit(event: FormEvent<HTMLFormElement>) {

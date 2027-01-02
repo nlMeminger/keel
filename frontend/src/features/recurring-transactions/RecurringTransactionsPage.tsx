@@ -14,6 +14,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconCalendarRepeat } from '@tabler/icons-react'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { formatCurrency } from '../../lib/format-currency'
 import { NEGATIVE_COLOR } from '../../lib/semantic-colors'
@@ -147,13 +148,15 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
 }
 
 export function RecurringTransactionsPage() {
-  const { data: recurring, isLoading } = useRecurringTransactions()
+  const { data: recurring, isLoading, isLoadingError, refetch } = useRecurringTransactions()
 
   return (
     <Stack>
       <Title order={1}>Recurring transactions</Title>
       <CreateRecurringForm />
-      {isLoading || !recurring ? (
+      {isLoadingError ? (
+        <LoadError what="recurring transactions" onRetry={refetch} />
+      ) : isLoading || !recurring ? (
         <Text>Loading recurring transactions…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

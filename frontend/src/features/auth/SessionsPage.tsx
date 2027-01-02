@@ -1,11 +1,13 @@
 import { Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { LoadError } from '../../components/LoadError'
 import { useRevokeOtherSessions, useRevokeSession, useSessions } from './api'
 
 export function SessionsPage() {
-  const { data: sessions, isLoading } = useSessions()
+  const { data: sessions, isLoading, isLoadingError, refetch } = useSessions()
   const revokeSession = useRevokeSession()
   const revokeOthers = useRevokeOtherSessions()
 
+  if (isLoadingError) return <LoadError what="sessions" onRetry={refetch} />
   if (isLoading || !sessions) {
     return <Text>Loading sessions…</Text>
   }

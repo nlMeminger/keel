@@ -18,6 +18,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAccounts } from '../accounts/api'
 import { useCategories } from '../categories/api'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { PageControls } from '../../components/PageControls'
 import { formatCurrency } from '../../lib/format-currency'
@@ -270,7 +271,7 @@ export function TransactionsPage() {
     account_id: searchParams.get('account_id') ?? undefined,
   })
 
-  const { data, isLoading } = useTransactions(filters)
+  const { data, isLoading, isLoadingError, refetch } = useTransactions(filters)
   const categoryNames = new Map((categories ?? []).map((c) => [c.id, c.primary_category]))
 
   function updateFilter(patch: Partial<TransactionFilters>) {
@@ -310,7 +311,9 @@ export function TransactionsPage() {
       <Title order={2} size="h4">
         All transactions
       </Title>
-      {isLoading || !data ? (
+      {isLoadingError ? (
+        <LoadError what="transactions" onRetry={refetch} />
+      ) : isLoading || !data ? (
         <Text>Loading transactions…</Text>
       ) : (
         <>

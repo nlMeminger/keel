@@ -27,8 +27,9 @@ class CreditCardUtilization(BaseModel):
     account_id: uuid.UUID
     name: str
     balance: Decimal
-    credit_limit: Decimal
-    utilization: Decimal
+    # Both None when the card has no usable limit: the bank didn't report one, or it is 0.
+    credit_limit: Decimal | None
+    utilization: Decimal | None
 
 
 class CreditScoreHistoryPoint(BaseModel):
@@ -38,7 +39,7 @@ class CreditScoreHistoryPoint(BaseModel):
 
 class CreditHealthResponse(BaseModel):
     accounts: list[CreditCardUtilization]
-    # None when the user has no credit_card accounts (nothing to divide by) — distinct from
+    # None when no credit_card account has a usable limit (nothing to divide by) — distinct from
     # a legitimate 0, so the frontend can tell "no data" from "no usage" apart.
     overall_utilization: Decimal | None
     credit_score_history: list[CreditScoreHistoryPoint]

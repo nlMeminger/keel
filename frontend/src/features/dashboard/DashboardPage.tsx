@@ -44,6 +44,7 @@ import {
   IconTrendingUp,
 } from '@tabler/icons-react'
 import { type ComponentType, type ReactNode, useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { useMe, useUpdateMe } from '../auth/api'
 import {
   DASHBOARD_LAYOUT_PRESETS,
@@ -347,7 +348,7 @@ function SortableTile({
 }
 
 export function DashboardPage() {
-  const { data: summary, isLoading } = useDashboardSummary()
+  const { data: summary, isLoading, isLoadingError, refetch } = useDashboardSummary()
   const { data: user } = useMe()
   const updateMe = useUpdateMe()
 
@@ -365,7 +366,11 @@ export function DashboardPage() {
     return (
       <Stack>
         <Title order={1}>Dashboard</Title>
-        <Text>Loading dashboard…</Text>
+        {isLoadingError ? (
+          <LoadError what="dashboard" onRetry={refetch} />
+        ) : (
+          <Text>Loading dashboard…</Text>
+        )}
       </Stack>
     )
   }

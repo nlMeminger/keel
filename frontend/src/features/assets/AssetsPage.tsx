@@ -13,6 +13,7 @@ import {
 import { useDisclosure } from '@mantine/hooks'
 import { IconPigMoney } from '@tabler/icons-react'
 import { useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { MoneyInput } from '../../components/MoneyInput'
 import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
@@ -153,13 +154,15 @@ function AssetRow({ asset }: { asset: Asset }) {
 }
 
 export function AssetsPage() {
-  const { data: assets, isLoading } = useAssets()
+  const { data: assets, isLoading, isLoadingError, refetch } = useAssets()
 
   return (
     <Stack>
       <Title order={1}>Assets</Title>
       <CreateAssetForm />
-      {isLoading || !assets ? (
+      {isLoadingError ? (
+        <LoadError what="assets" onRetry={refetch} />
+      ) : isLoading || !assets ? (
         <Text>Loading assets…</Text>
       ) : (
         <Stack gap="sm" component="ul" style={{ padding: 0 }}>

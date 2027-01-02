@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session as DbSession
 
+from app.accounts.models import Account
 from app.auth.models import User
 from app.core.envelope import Page, single_page
 from app.database import get_db
@@ -84,6 +85,16 @@ def spending_by_category(
     )
 
 
+def _credit_limit(account: Account) -> Decimal | None:
+    """The card's credit limit, or None when there isn't one to measure utilization against.
+
+    Plaid doesn't report a limit for every card, and the API accepts a limit of 0.
+    """
+    raw_limit = account.detail.get("credit_limit")
+    limit = Decimal(str(raw_limit)) if raw_limit is not None else Decimal("0")
+    return limit if limit > 0 else None
+
+
 @router.get("/credit-health")
 def credit_health(
     granularity: GranularityParam = Query(default="day"),
@@ -96,22 +107,26 @@ def credit_health(
     resolved_from = date_from or service.default_history_date_from(db, user, ("credit_score",))
 
     accounts = service.credit_card_utilization(db, user)
-    utilizations = [
-        CreditCardUtilization(
-            account_id=account.id,
-            name=account.name,
-            balance=account.balance,
-            credit_limit=Decimal(str(account.detail["credit_limit"])),
-            utilization=account.balance / Decimal(str(account.detail["credit_limit"])),
+    utilizations: list[CreditCardUtilization] = []
+    # A card without a limit is listed, but counts toward neither total: its balance alone
+    # would overstate the overall figure.
+    total_balance = Decimal("0")
+    total_limit = Decimal("0")
+    for account in accounts:
+        limit = _credit_limit(account)
+        if limit is not None:
+            total_balance += account.balance
+            total_limit += limit
+        utilizations.append(
+            CreditCardUtilization(
+                account_id=account.id,
+                name=account.name,
+                balance=account.balance,
+                credit_limit=limit,
+                utilization=account.balance / limit if limit is not None else None,
+            )
         )
-        for account in accounts
-    ]
-    total_limit = sum((row.credit_limit for row in utilizations), Decimal("0"))
-    overall = (
-        sum((row.balance for row in utilizations), Decimal("0")) / total_limit
-        if total_limit > 0
-        else None
-    )
+    overall = total_balance / total_limit if total_limit > 0 else None
     score_history = service.credit_score_history(db, user, granularity, resolved_from, resolved_to)
     return {
         "data": CreditHealthResponse(
