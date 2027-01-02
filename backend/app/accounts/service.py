@@ -122,5 +122,7 @@ def update_account(
 
 def deactivate_account(db: DbSession, user: User, account_id: uuid.UUID) -> None:
     account = get_account(db, user, account_id)
-    account.is_active = False
+    if account.is_active:
+        account.is_active = False
+        account.inactive_since = datetime.now(UTC).date()
     db.commit()

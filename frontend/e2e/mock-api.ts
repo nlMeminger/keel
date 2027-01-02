@@ -70,8 +70,26 @@ const bank = (id: string, name: string, health: string): Schemas['BankPublic'] =
   health,
   last_synced_at: TIME,
   account_count: 3,
+  needs_account_match: true,
   created_at: TIME,
 })
+
+const matches: Schemas['AccountMatchOptions'] = {
+  accounts: accounts.map(({ id, name, account_type, balance }) => ({
+    id,
+    name,
+    account_type,
+    balance,
+  })),
+  previous_accounts: accounts.map(({ id, account_type, balance }) => ({
+    id: `previous-${id}`,
+    name: LONG_WORD,
+    account_type,
+    balance,
+    inactive_since: DATE,
+    transaction_count: 1234567,
+  })),
+}
 
 const category = (id: string, name: string): Schemas['CategoryPublic'] => ({
   id,
@@ -265,6 +283,8 @@ const responses: Record<string, unknown> = {
   '/assets': page(assets),
   '/banks': page([bank('bank', LONG_NAME, 'healthy'), bank('word', LONG_WORD, 'needs_reauth')]),
   '/banks/bank': one(bank('bank', LONG_WORD, 'needs_reauth')),
+  '/banks/bank/account-matches': one(matches),
+  '/banks/word/account-matches': one(matches),
   '/budgets': page(budgets),
   '/categories': page([category('name', LONG_NAME), category('word', LONG_WORD)]),
   '/category-rules': page(rules),

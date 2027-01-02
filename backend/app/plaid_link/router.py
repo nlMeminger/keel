@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session as DbSession
 
 from app.auth.models import User
+from app.banks import relink
 from app.banks import service as banks_service
 from app.banks.schemas import BankPublic
 from app.core.envelope import Envelope
@@ -39,4 +40,5 @@ def exchange_token(
 ) -> dict[str, BankPublic]:
     bank, item = service.exchange_public_token(db, user, body.public_token)
     account_count = banks_service.count_active_accounts(db, bank.id)
-    return {"data": BankPublic.from_bank(bank, item, account_count)}
+    needs_match = relink.is_awaiting_match(db, bank.id)
+    return {"data": BankPublic.from_bank(bank, item, account_count, needs_match)}

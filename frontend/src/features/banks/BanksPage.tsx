@@ -29,7 +29,9 @@ import {
   useCreateBank,
   useUnlinkBank,
 } from './api'
+import { AccountMatching } from './AccountMatching'
 import { LinkBankButton } from './LinkBankButton'
+import { ReconnectButton } from './ReconnectButton'
 
 // Accordion value of the "No bank" group. Bank ids are UUIDs, so it can't clash with one.
 const NO_BANK = 'no-bank'
@@ -84,8 +86,8 @@ function AddBankManuallyModal() {
   )
 }
 
-/** One card that opens to show its accounts. The icon, name and arrow are the tap area; `actions`
- * and `error` sit outside it, so they stay visible while closed and never toggle the card.
+/** One card that opens to show its accounts. The icon, name and arrow are the tap area; `actions`,
+ * `error` and `notice` sit outside it, so they stay visible while closed and never toggle the card.
  * `accounts` is undefined when they failed to load. */
 function AccountGroup({
   value,
@@ -95,6 +97,7 @@ function AccountGroup({
   accounts,
   actions,
   error,
+  notice,
   footer,
 }: {
   value: string
@@ -104,6 +107,7 @@ function AccountGroup({
   accounts: Account[] | undefined
   actions?: ReactNode
   error?: string | null
+  notice?: ReactNode
   footer?: ReactNode
 }) {
   return (
@@ -139,6 +143,11 @@ function AccountGroup({
             {error}
           </Text>
         )}
+        {notice && (
+          <Box px="md" pb="md">
+            {notice}
+          </Box>
+        )}
         <Accordion.Panel>
           {accounts === undefined ? (
             <Text role="alert" c="red" size="sm">
@@ -162,7 +171,15 @@ function AccountGroup({
   )
 }
 
-function BankSection({ bank, accounts }: { bank: Bank; accounts: Account[] | undefined }) {
+function BankSection({
+  bank,
+  accounts,
+  justLinked,
+}: {
+  bank: Bank
+  accounts: Account[] | undefined
+  justLinked: boolean
+}) {
   const { sync, isSyncing, syncError } = useBankSync(bank.id)
   const unlinkBank = useUnlinkBank()
   const health = bank.health as BankHealth
@@ -178,11 +195,19 @@ function BankSection({ bank, accounts }: { bank: Bank; accounts: Account[] | und
       color={statusColor}
       accounts={accounts}
       error={syncError}
+      notice={
+        bank.needs_account_match && (
+          <AccountMatching bank={bank} startOpen={justLinked} onMatched={sync} />
+        )
+      }
       actions={
         <>
           <Badge color={statusColor} variant="light">
             {bank.is_plaid_linked ? BANK_HEALTH_LABEL[health] : 'Manual'}
           </Badge>
+          {bank.is_plaid_linked && health === 'needs_reauth' && (
+            <ReconnectButton bankId={bank.id} size="xs" onReconnected={sync} />
+          )}
           {bank.is_plaid_linked && (
             <Button size="xs" variant="subtle" onClick={sync} loading={isSyncing}>
               Sync now
@@ -219,6 +244,8 @@ export function BanksPage() {
     getInitialValueInEffect: false,
   })
 
+  const [justLinkedId, setJustLinkedId] = useState<string | null>(null)
+
   const accountsByBank = new Map<string, Account[]>()
   const unassigned: Account[] = []
   for (const account of accounts ?? []) {
@@ -238,7 +265,7 @@ export function BanksPage() {
       <Group justify="space-between">
         <Title order={1}>Banks</Title>
         <Group gap="xs">
-          <LinkBankButton />
+          <LinkBankButton onLinked={(bank) => setJustLinkedId(bank.id)} />
           <AddBankManuallyModal />
         </Group>
       </Group>
@@ -263,6 +290,7 @@ export function BanksPage() {
                 <BankSection
                   key={bank.id}
                   bank={bank}
+                  justLinked={bank.id === justLinkedId}
                   accounts={accounts && (accountsByBank.get(bank.id) ?? [])}
                 />
               ))}

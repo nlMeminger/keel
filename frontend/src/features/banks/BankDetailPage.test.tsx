@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { AccountDetailPage } from '../accounts/AccountDetailPage'
 import { renderWithProviders } from '../../test/render'
 import { server } from '../../test/mocks/server'
@@ -28,6 +28,7 @@ const chase = {
   health: 'healthy' as const,
   last_synced_at: '2026-01-01T00:00:00Z',
   account_count: 1,
+  needs_account_match: false,
   created_at: '2026-01-01T00:00:00Z',
 }
 
@@ -40,6 +41,7 @@ const localCreditUnion = {
   health: 'healthy' as const,
   last_synced_at: null,
   account_count: 0,
+  needs_account_match: false,
   created_at: '2026-01-01T00:00:00Z',
 }
 
@@ -56,6 +58,14 @@ const checking = {
 }
 
 describe('BankDetailPage', () => {
+  beforeEach(() =>
+    server.use(
+      http.get('/api/v1/banks/:bankId/account-matches', () =>
+        HttpResponse.json({ data: { accounts: [], previous_accounts: [] } }),
+      ),
+    ),
+  )
+
   it("shows the bank's header and only the accounts scoped to it", async () => {
     server.use(
       http.get('/api/v1/banks/b1', () => HttpResponse.json({ data: chase })),

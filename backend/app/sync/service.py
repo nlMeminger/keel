@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.accounts.models import Account
 from app.auth.models import User
+from app.banks import relink
 from app.banks import service as banks_service
 from app.banks.models import Bank, PlaidItem
 from app.core.encryption import decrypt
@@ -89,10 +91,38 @@ def _apply_plaid_fields(txn: Transaction, plaid_txn: PlaidTransaction) -> None:
     merchant, notes, transfer status) alone. Plaid signs positive=outflow, the opposite of this
     app's convention (SPEC.md §5), so the amount is flipped."""
     txn.plaid_transaction_id = plaid_txn.transaction_id
+    txn.carried_over = False
     txn.amount = -Decimal(str(plaid_txn.amount))
     txn.description = plaid_txn.merchant_name or plaid_txn.name
     txn.date = plaid_txn.date
     txn.pending = plaid_txn.pending
+
+
+def _unseen_by_account(
+    db: DbSession, plaid_added: list[PlaidTransaction], account_map: dict[str | None, Account]
+) -> dict[uuid.UUID, list[relink.Incoming]]:
+    """The added transactions that aren't stored yet, per account, in the form the matching with
+    an earlier link works on."""
+    known_ids = set(
+        db.scalars(
+            select(Transaction.plaid_transaction_id).where(
+                Transaction.plaid_transaction_id.in_([txn.transaction_id for txn in plaid_added])
+            )
+        )
+    )
+    unseen: dict[uuid.UUID, list[relink.Incoming]] = defaultdict(list)
+    for txn in plaid_added:
+        account = account_map.get(txn.account_id)
+        if account is not None and txn.transaction_id not in known_ids:
+            unseen[account.id].append(
+                relink.Incoming(
+                    key=txn.transaction_id,
+                    amount=-Decimal(str(txn.amount)),
+                    date=txn.date,
+                    description=txn.merchant_name or txn.name,
+                )
+            )
+    return unseen
 
 
 def sync_transactions_for_bank(
@@ -100,13 +130,24 @@ def sync_transactions_for_bank(
 ) -> dict[str, int]:
     """Applies everything Plaid reports as changed since the last sync to the shared Transaction
     table. All pages are fetched first and saved in one commit with the new cursor: a pending
-    transaction's removal can arrive on an earlier page than the posted one replacing it."""
+    transaction's removal can arrive on an earlier page than the posted one replacing it.
+
+    Does nothing while the user still has to say whether the bank's accounts are ones they had
+    before: the whole history is then imported by the first sync after that."""
     ensure_plaid_enabled(db, user)
+    if relink.is_awaiting_match(db, bank.id):
+        return dict.fromkeys(TRANSACTION_COUNTS, 0)
     plaid_added, plaid_modified, removed_ids, cursor = _fetch_transaction_updates(db, user, item)
     account_map = {
         account.plaid_account_id: account
         for account in db.scalars(select(Account).where(Account.bank_id == bank.id))
     }
+
+    incoming = _unseen_by_account(db, plaid_added, account_map)
+    # Transactions the earlier link of a relinked bank already stored, by their new Plaid id.
+    carried_over: dict[str, Transaction] = {}
+    for account_id, new_txns in incoming.items():
+        carried_over |= relink.find_carried_over(db, account_id, new_txns)
 
     added = modified = removed = 0
     for plaid_txn in plaid_added:
@@ -115,14 +156,15 @@ def sync_transactions_for_bank(
             continue
         # A posted transaction comes as a new one pointing at the pending one it replaces.
         # Updating the pending row, rather than adding another, keeps the user's changes to it.
-        pending_txn = (
+        # The same goes for one carried over from an earlier link.
+        stored_txn = (
             _find_by_plaid_id(db, plaid_txn.pending_transaction_id)
             if plaid_txn.pending_transaction_id is not None
             else None
-        )
-        if pending_txn is not None:
-            _apply_plaid_fields(pending_txn, plaid_txn)
-            recheck_pairing(db, pending_txn)
+        ) or carried_over.get(plaid_txn.transaction_id)
+        if stored_txn is not None:
+            _apply_plaid_fields(stored_txn, plaid_txn)
+            recheck_pairing(db, stored_txn)
             modified += 1
         else:
             txn = Transaction(user_id=bank.owner_id, account_id=account.id)
@@ -130,6 +172,9 @@ def sync_transactions_for_bank(
             db.add(txn)
             detect_transfer_candidates(db, txn)
             added += 1
+
+    for account_id, new_txns in incoming.items():
+        removed += relink.drop_unposted(db, account_id, new_txns)
 
     for plaid_txn in plaid_modified:
         existing = _find_by_plaid_id(db, plaid_txn.transaction_id)

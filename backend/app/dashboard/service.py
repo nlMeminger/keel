@@ -2,9 +2,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session as DbSession
 
+from app.accounts.models import Account
 from app.auth.models import User
 from app.budgets import service as budgets_service
 from app.budgets.models import Budget
@@ -61,10 +62,26 @@ def net_worth_delta(db: DbSession, user: User, current_net_worth: Decimal) -> De
     """Delta vs. net worth as of the end of last month, reconstructed from Metrics — if no
     Metric exists yet before this month (e.g. a brand-new account that was never patched),
     the prior period simply counts as 0, same no-retroactive-backfill rule net_worth_history
-    already follows."""
+    already follows.
+
+    Deactivating an account or unlinking a bank is not a change in net worth, so an account that
+    counted at the end of last month and was deactivated since counts on both sides, at its last
+    balance."""
     last_month_end = _this_month_start() - timedelta(days=1)
     history = reports_service.net_worth_history(db, user, "day", last_month_end, last_month_end)
     previous = history[0][1] if history else Decimal("0")
+    for account in db.scalars(
+        select(Account).where(
+            Account.user_id == user.id,
+            Account.inactive_since > last_month_end,
+            exists().where(
+                Metric.account_id == Account.id,
+                Metric.type == "account_balance",
+                Metric.date <= last_month_end,
+            ),
+        )
+    ):
+        current_net_worth += reports_service.signed_balance(account, account.balance)
     return current_net_worth - previous
 
 

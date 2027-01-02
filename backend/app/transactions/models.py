@@ -57,6 +57,10 @@ class Transaction(Base):
     # Plaid's own transaction_id — the stable key sync upserts against (added/modified/
     # removed from /transactions/sync all key off this). Null for manually-entered rows.
     plaid_transaction_id: Mapped[str | None] = mapped_column(unique=True, index=True, default=None)
+    # True while plaid_transaction_id is from an earlier link of the account's bank, which Plaid
+    # won't use again. Sync gives it the new link's id once that reports the same transaction
+    # (app.banks.relink).
+    carried_over: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     is_transfer: Mapped[bool] = mapped_column(default=False, server_default="false")
     paired_transaction_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -337,6 +337,11 @@ class LegacyImporter:
                     balance=_decimal(row["current_balance"]) or Decimal("0"),
                     detail=detail,
                     is_active=bool(row["active"]),
+                    inactive_since=(
+                        None
+                        if row["active"]
+                        else (row["last_modified"] or datetime.utcnow()).date()
+                    ),
                     is_plaid_linked=bool(row["is_linked"]),
                     bank_id=bank_id,
                     plaid_account_id=row["plaid_id"] or None,

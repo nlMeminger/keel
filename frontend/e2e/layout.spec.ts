@@ -44,6 +44,11 @@ const refusedSave = (label: string) => ({
   },
 })
 
+const reconnectFails = async (page: Page) => {
+  await page.getByRole('button', { name: 'Reconnect' }).click()
+  await expect(page.getByText(/^Could not reconnect/)).toBeVisible()
+}
+
 const pages: PageCase[] = [
   {
     route: '/login',
@@ -102,9 +107,15 @@ const pages: PageCase[] = [
         await expect(page.getByRole('link', { name: 'Bank details' })).toHaveCount(2)
       },
       ...dialog('Add bank manually'),
+      'reconnecting fails': reconnectFails,
     },
   },
-  { route: '/banks/:bankId', url: '/banks/bank', heading: /./, states: editMode },
+  {
+    route: '/banks/:bankId',
+    url: '/banks/bank',
+    heading: /./,
+    states: { ...editMode, ...dialog('Review accounts'), 'reconnecting fails': reconnectFails },
+  },
   {
     route: '/accounts',
     heading: 'Accounts',
