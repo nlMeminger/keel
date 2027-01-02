@@ -222,6 +222,32 @@ const pages: PageCase[] = [
         await page.getByRole('option', { name: 'Uncategorized' }).click()
         await expect(page.getByText(/^Could not save/)).toBeVisible()
       },
+      'adding a transaction refused': async (page) => {
+        await openDialog(page, 'Add transaction')
+        await page.getByLabel('Account', { exact: true }).selectOption('manual')
+        await page.getByLabel(/^Amount/).fill('-1')
+        await page.getByLabel('Description', { exact: true }).fill('Lunch')
+        await page.getByLabel('Date', { exact: true }).fill('2026-01-31')
+        await page.getByRole('button', { name: 'Create transaction' }).click()
+        await expect(page.getByText(/^Could not add/)).toBeVisible()
+      },
+      'adding a transaction with only linked accounts': async (page) => {
+        await page.route('**/api/v1/accounts?*', (route) =>
+          route.fulfill({
+            json: {
+              data: [],
+              pagination: { page: 1, page_size: 25, total_count: 0, total_pages: 1 },
+            },
+          }),
+        )
+        await page.reload()
+        await openDialog(page, 'Add transaction')
+        await expect(page.getByText(/^You have no manual accounts/)).toBeVisible()
+      },
+      'deleting a transaction refused': async (page) => {
+        await page.getByRole('button', { name: 'Delete' }).click()
+        await expect(page.getByText(/^Could not delete/)).toBeVisible()
+      },
       'undoing a transfer refused': async (page) => {
         await page.getByRole('button', { name: 'Undo transfer' }).click()
         await expect(page.getByText(/^Could not undo/)).toBeVisible()

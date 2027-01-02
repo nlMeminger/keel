@@ -118,6 +118,11 @@ function TransactionRow({
               Delete
             </Button>
           )}
+          {deleteTransaction.isError && (
+            <Text role="alert" c="red" size="sm" style={{ overflowWrap: 'anywhere' }}>
+              Could not delete: {deleteTransaction.error.message}
+            </Text>
+          )}
         </Stack>
       </Table.Td>
     </Table.Tr>
@@ -126,15 +131,16 @@ function TransactionRow({
 
 /** One page of the transactions matching `filters`, newest first, with their notes and paging.
  * Shared by the Transactions page and each account's page. The filters stay with the caller,
- * which also decides what controls to show for them. */
+ * which also decides what controls to show for them, and which transactions can be deleted: only
+ * those on manual accounts. */
 export function TransactionList({
   filters,
   onPageChange,
-  canDelete = true,
+  canDelete,
 }: {
   filters: TransactionFilters
   onPageChange: (page: number) => void
-  canDelete?: boolean
+  canDelete: (transaction: Transaction) => boolean
 }) {
   const { data: categories } = useCategories('all')
   const { data, isLoading, isLoadingError, refetch } = useTransactions(filters)
@@ -163,7 +169,7 @@ export function TransactionList({
                 key={txn.id}
                 transaction={txn}
                 categories={categories}
-                canDelete={canDelete}
+                canDelete={canDelete(txn)}
               />
             ))}
           </Table.Tbody>
