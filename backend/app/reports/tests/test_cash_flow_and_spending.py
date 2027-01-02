@@ -174,3 +174,31 @@ def test_transfer_category_is_left_out_of_every_total_without_a_confirmed_pair(
         f"/api/v1/transactions/{by_hand['id']}", json={"category_id": None}, headers=headers
     )
     assert totals() == ([(0, 525)], {None: "520.00", custom_id: "5.00"}, [525, 0])
+
+
+def test_cash_flow_starts_at_the_first_transaction_however_early_the_range_starts(
+    client: TestClient, register_and_login: Callable[[str], tuple[str, uuid.UUID]]
+) -> None:
+    token, _user_id = register_and_login("cash-flow-first@example.com")
+    headers = _auth_headers(token)
+    params = {"granularity": "month", "date_from": "1970-01-01", "date_to": "2026-04-30"}
+
+    def periods() -> list[tuple[str, str, Decimal]]:
+        resp = client.get("/api/v1/reports/cash-flow", params=params, headers=headers)
+        return [
+            (p["period_start"], p["period_end"], Decimal(p["inflow"])) for p in resp.json()["data"]
+        ]
+
+    # Another user's older transaction must not decide where this user's report starts.
+    other_token, _other_id = register_and_login("cash-flow-other@example.com")
+    _create_txn(client, other_token, _create_account(client, other_token), "9.00", "2020-01-01")
+    assert periods() == []
+
+    account = _create_account(client, token)
+    _create_txn(client, token, account, "100.00", "2026-02-10")
+    _create_txn(client, token, account, "50.00", "2026-04-01")
+    assert periods() == [
+        ("2026-02-10", "2026-02-28", Decimal("100")),
+        ("2026-03-01", "2026-03-31", Decimal("0")),
+        ("2026-04-01", "2026-04-30", Decimal("50")),
+    ]
