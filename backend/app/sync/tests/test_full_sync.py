@@ -94,6 +94,48 @@ def test_a_deactivated_account_stays_deactivated_after_every_kind_of_sync(
     assert _count(db, Transaction) == 1
 
 
+def test_a_reactivated_account_syncs_again_and_counts_in_net_worth(
+    client: TestClient,
+    db: OrmSession,
+    plaid: FakePlaid,  # noqa: F811
+    login: tuple[Auth, uuid.UUID],  # noqa: F811
+    linked: Linked,
+) -> None:
+    auth = login[0]
+    account = db.scalars(select(Account).where(Account.plaid_account_id == "checking1")).one()
+    client.delete(f"/api/v1/accounts/{account.id}", headers=auth)
+    plaid.set_account("checking1", 750)
+    sync_service.full_bank_sync(db, *linked)
+
+    resp = client.post(f"/api/v1/accounts/{account.id}/reactivate", headers=auth)
+    assert resp.status_code == 200
+    sync_service.full_bank_sync(db, *linked)
+
+    db.refresh(account)
+    assert (account.is_active, account.inactive_since) == (True, None)
+    assert account.balance == 750
+    summary = client.get("/api/v1/dashboard/summary", headers=auth).json()["data"]
+    assert Decimal(summary["net_worth"]) == 1250  # with the 500 investment account
+
+
+def test_an_account_from_an_unlinked_bank_cannot_be_reactivated(
+    client: TestClient,
+    db: OrmSession,
+    login: tuple[Auth, uuid.UUID],  # noqa: F811
+    linked: Linked,
+) -> None:
+    auth = login[0]
+    client.delete(f"/api/v1/banks/{linked[1].id}", headers=auth)
+
+    for account in db.scalars(select(Account)).all():
+        resp = client.post(f"/api/v1/accounts/{account.id}/reactivate", headers=auth)
+        assert resp.status_code == 409
+        assert resp.json()["error"]["code"] == "bank_unlinked"
+        db.refresh(account)
+        assert not account.is_active
+        assert account.inactive_since is not None
+
+
 def test_deactivating_an_unmatched_account_does_not_leave_its_bank_waiting(
     client: TestClient,
     db: OrmSession,
