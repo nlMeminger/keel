@@ -30,7 +30,7 @@ export function AccountTransactionsSection({ account }: { account: Account }) {
       <TransactionList
         filters={filters}
         onPageChange={(page) => setFilters((prev) => ({ ...prev, page }))}
-        canDelete={!account.is_plaid_linked}
+        canDelete={() => !account.is_plaid_linked}
       />
     </Stack>
   )

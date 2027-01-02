@@ -34,6 +34,13 @@ const account = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
+const linkedAccount = {
+  ...account,
+  id: 'linked',
+  name: 'Linked checking',
+  is_plaid_linked: true,
+}
+
 const groceries = {
   id: 'cat1',
   owner_id: null,
@@ -69,6 +76,24 @@ function setupBaseHandlers(transactions: object[], suggested: object[] = []) {
     http.get('/api/v1/transactions', ({ request }) => {
       const status = new URL(request.url).searchParams.get('transfer_status')
       return HttpResponse.json(pageOf(status === 'suggested' ? suggested : transactions))
+    }),
+  )
+}
+
+/** These accounts, with one transaction on each. */
+function setupAccounts(active: (typeof account)[], inactive: (typeof account)[] = []) {
+  setupBaseHandlers(
+    [...active, ...inactive].map(({ id }) => ({
+      ...txn,
+      id: `on-${id}`,
+      account_id: id,
+      description: `On ${id}`,
+    })),
+  )
+  server.use(
+    http.get('/api/v1/accounts', ({ request }) => {
+      const isInactive = new URL(request.url).searchParams.get('active') === 'false'
+      return HttpResponse.json(pageOf(isInactive ? inactive : active))
     }),
   )
 }
@@ -163,6 +188,51 @@ describe('TransactionsPage', () => {
     expect(screen.queryByRole('combobox', { name: /^Category for/ })).not.toBeInTheDocument()
   })
 
+  it('undoes a confirmed transfer, so its category can be changed again', async () => {
+    let transaction: object = { ...txn, is_transfer: true, transfer_status: 'confirmed' }
+    setupBaseHandlers([])
+    server.use(
+      http.get('/api/v1/transactions', ({ request }) => {
+        const suggested = new URL(request.url).searchParams.has('transfer_status')
+        return HttpResponse.json(pageOf(suggested ? [] : [transaction]))
+      }),
+      http.patch('/api/v1/transactions/t1', async ({ request }) => {
+        expect(await request.json()).toEqual({ transfer_status: 'rejected' })
+        transaction = { ...txn, category_id: null, transfer_status: 'rejected' }
+        return HttpResponse.json({ data: transaction })
+      }),
+    )
+    const { queryClient } = renderTransactionsPage()
+    queryClient.setQueryData(['budgets'], [])
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo transfer' }))
+
+    expect(await screen.findByRole('combobox', { name: 'Category for Groceries run' })).toHaveValue(
+      'Uncategorized',
+    )
+    expect(screen.queryByRole('button', { name: 'Undo transfer' })).not.toBeInTheDocument()
+    expect(queryClient.getQueryState(['budgets'])?.isInvalidated).toBe(true)
+  })
+
+  it('says why when undoing a transfer is refused', async () => {
+    setupBaseHandlers([{ ...txn, is_transfer: true, transfer_status: 'confirmed' }])
+    server.use(
+      http.patch('/api/v1/transactions/t1', () =>
+        HttpResponse.json(
+          { error: { code: 'no_transfer', message: 'This is not a transfer.' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderTransactionsPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo transfer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not undo: This is not a transfer.',
+    )
+  })
+
   it('shows suggested transfers with confirm/reject controls', async () => {
     const suggestedTxn = {
       ...txn,
@@ -237,6 +307,81 @@ describe('TransactionsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create transaction' }))
 
     expect(await screen.findByText(/Groceries run/)).toBeInTheDocument()
+  })
+
+  it('offers only manual accounts for a new transaction, and says why one is refused', async () => {
+    setupAccounts([account, linkedAccount])
+    server.use(
+      http.post('/api/v1/transactions', () =>
+        HttpResponse.json(
+          { error: { code: 'plaid_linked_account', message: 'It comes from the bank.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    renderTransactionsPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await dialog.findByRole('option', { name: 'Checking' })
+    expect(dialog.queryByRole('option', { name: 'Linked checking' })).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(dialog.getByLabelText('Account'), 'a1')
+    await userEvent.type(dialog.getByLabelText(/Amount/), '-1')
+    await userEvent.type(dialog.getByLabelText('Description'), 'Lunch')
+    await userEvent.type(dialog.getByLabelText('Date'), '2026-01-10')
+    await userEvent.click(dialog.getByRole('button', { name: 'Create transaction' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('It comes from the bank.')
+  })
+
+  it('explains why nothing can be added when every account is linked', async () => {
+    setupAccounts([linkedAccount])
+    renderTransactionsPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add transaction' }))
+
+    expect(await screen.findByText(/You have no manual accounts/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create transaction' })).not.toBeInTheDocument()
+  })
+
+  it('offers Delete only on manual accounts, deactivated ones included', async () => {
+    setupAccounts(
+      [account, linkedAccount],
+      [
+        { ...account, id: 'old-manual', is_active: false },
+        { ...linkedAccount, id: 'unlinked-bank', is_active: false },
+      ],
+    )
+    renderTransactionsPage()
+
+    const buttonIn = (accountId: string) =>
+      within(screen.getByText(`On ${accountId}`).closest('tr')!).queryByRole('button', {
+        name: 'Delete',
+      })
+    await screen.findByText('On a1')
+    await waitFor(() => expect(buttonIn('a1')).toBeInTheDocument())
+    await waitFor(() => expect(buttonIn('old-manual')).toBeInTheDocument())
+    expect(buttonIn('linked')).not.toBeInTheDocument()
+    expect(buttonIn('unlinked-bank')).not.toBeInTheDocument()
+  })
+
+  it('says why when a delete is refused', async () => {
+    setupBaseHandlers([txn])
+    server.use(
+      http.delete('/api/v1/transactions/t1', () =>
+        HttpResponse.json(
+          { error: { code: 'plaid_linked_account', message: 'It comes from the bank.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+    renderTransactionsPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not delete: It comes from the bank.',
+    )
   })
 
   it('pre-filters by account when arriving via a ?account_id= deep link', async () => {
