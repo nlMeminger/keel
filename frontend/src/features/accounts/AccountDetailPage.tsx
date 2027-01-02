@@ -1,23 +1,42 @@
 import { Badge, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { LoadError } from '../../components/LoadError'
+import { ApiError } from '../../lib/api-client'
 import { formatCurrency } from '../../lib/format-currency'
 import { POSITIVE_COLOR } from '../../lib/semantic-colors'
 import { ACCOUNT_TYPE_META, DETAIL_FIELDS, type AccountType } from './account-types'
-import { useAccount } from './api'
+import { BankUnlinkedNote, ToggleActiveButton } from './AccountActiveControls'
+import { AccountBankSection } from './AccountBankSection'
+import { EditAccountForm } from './AccountsPage'
+import { AccountTransactionsSection } from './AccountTransactionsSection'
+import { type Account, useAccount } from './api'
+import { BalanceHistorySection } from './BalanceHistorySection'
 import { HoldingsSection } from './HoldingsSection'
 
 export function AccountDetailPage() {
   const { accountId = '' } = useParams<{ accountId: string }>()
-  const { data: account, isLoading, isError } = useAccount(accountId)
+  const { data: account, isLoadingError, error, refetch } = useAccount(accountId)
 
-  if (isLoading) return <Text>Loading account…</Text>
-  if (isError || !account) {
-    return (
+  if (isLoadingError) {
+    return error instanceof ApiError && error.status === 404 ? (
       <Text role="alert" c="red">
         Account not found.
       </Text>
+    ) : (
+      <LoadError what="the account" onRetry={refetch} />
     )
   }
+  if (!account) return <Text>Loading account…</Text>
+
+  // The key starts search, paging and open forms afresh when going from one account to another.
+  return <AccountDetails key={account.id} account={account} />
+}
+
+/** Everything about one account. Each section below the details loads on its own, so one that
+ * fails doesn't take the others with it. */
+function AccountDetails({ account }: { account: Account }) {
+  const [editing, setEditing] = useState(false)
 
   const detailFields = DETAIL_FIELDS[account.account_type as AccountType] ?? []
   const detail = account.detail as Record<string, unknown>
@@ -33,10 +52,16 @@ export function AccountDetailPage() {
           </ThemeIcon>
           <Title order={1}>{account.name}</Title>
         </Group>
-        <Button component={Link} to={`/transactions?account_id=${account.id}`} variant="light">
-          View transactions
-        </Button>
+        {!editing && (
+          <Group gap="xs">
+            <Button size="sm" variant="subtle" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <ToggleActiveButton account={account} />
+          </Group>
+        )}
       </Group>
+      {editing && <EditAccountForm account={account} onClose={() => setEditing(false)} />}
       <Paper withBorder p="lg" radius="lg">
         <Stack gap="xs">
           <Group gap="xs">
@@ -62,6 +87,7 @@ export function AccountDetailPage() {
               </Badge>
             )}
           </Group>
+          <BankUnlinkedNote account={account} />
           <Text size="xl" fw={600}>
             {formatCurrency(account.balance)}
           </Text>
@@ -77,7 +103,14 @@ export function AccountDetailPage() {
           })}
         </Stack>
       </Paper>
-      {account.account_type === 'investment' && <HoldingsSection accountId={account.id} />}
+      {account.is_plaid_linked && account.bank_id && (
+        <AccountBankSection bankId={account.bank_id} />
+      )}
+      {account.account_type === 'investment' && (
+        <HoldingsSection accountId={account.id} isLinked={account.is_plaid_linked} />
+      )}
+      <AccountTransactionsSection account={account} />
+      <BalanceHistorySection accountId={account.id} />
     </Stack>
   )
 }
