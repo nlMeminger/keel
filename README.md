@@ -84,13 +84,31 @@ Docker Compose reads these from `.env` in the root folder. All of them are optio
 | Setting | What it is for |
 |---|---|
 | `JWT_SIGNING_KEY` | Signs login tokens |
-| `ENCRYPTION_KEY` | Encrypts the access tokens of linked banks. Changing it later makes them unreadable |
+| `ENCRYPTION_KEY` | Encrypts the access tokens of linked banks. To change it later, [use the script](#changing-the-encryption-key) |
 | `PLAID_CLIENT_ID`, `PLAID_SECRET` | Your [Plaid keys](https://dashboard.plaid.com/team/keys), needed only to link banks |
 | `PLAID_ENV` | `sandbox` by default, which uses Plaid's test banks |
 | `PLAID_SECRET_PROD` | The Plaid secret used with `docker-compose.prod.yml` |
 | `PLAID_WEBHOOK_URL` | A public HTTPS address where Plaid can send updates |
 
 `backend/.env.example` and `frontend/.env.example` are for running those parts without Docker.
+
+### Changing the encryption key
+
+Don't edit `ENCRYPTION_KEY` by hand once banks are linked, because Keel could no longer read their access tokens. With Keel running and up to date, run this instead:
+
+```sh
+scripts/switch_encryption_key.sh
+```
+
+If you use `docker-compose.prod.yml`, add `-f docker-compose.yml -f docker-compose.prod.yml` after the script's name. The script does the following:
+
+1. It backs up your databases, `.env` and the old key to a new private folder in your home folder.
+2. It writes a new random key to `.env` and keeps the old one there as `ENCRYPTION_KEY_PREVIOUS`, so Keel can read both.
+3. It re-encrypts every bank's access token, in both the development and the real database, then removes the old key from `.env`.
+
+If it stops partway, Keel keeps working, and running the same command again finishes the switch. When it's done, it prints the command that goes back to the old key.
+
+Backups made before the switch still need the old key. After restoring one, add `ENCRYPTION_KEY_PREVIOUS='<old key>'` to `.env`, and run the script again to move the restored banks to your current key. The old key is in the `encryption-key` file of the backup folder.
 
 ## Development
 

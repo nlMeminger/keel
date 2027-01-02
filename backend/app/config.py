@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     refresh_token_absolute_expire_days: int = 90
 
     encryption_key: str = "dev-only-insecure-key-change-me-32bytes!"
+    # The key being replaced, set only while switching ENCRYPTION_KEY
+    # (scripts/switch_encryption_key.sh). Values it encrypted stay readable until they are
+    # re-encrypted with encryption_key.
+    encryption_key_previous: str = ""
 
     cors_origins: list[str] = ["http://localhost:5173"]
 
