@@ -24,6 +24,7 @@ import {
   BANK_HEALTH_LABEL,
   type Bank,
   type BankHealth,
+  type LinkedBank,
   useBankSync,
   useBanks,
   useCreateBank,
@@ -178,9 +179,10 @@ function BankSection({
 }: {
   bank: Bank
   accounts: Account[] | undefined
-  justLinked: boolean
+  /** Set on the bank the user linked last, for as long as the page stays open. */
+  justLinked: LinkedBank | null
 }) {
-  const { sync, isSyncing, syncError } = useBankSync(bank.id)
+  const { sync, isSyncing, syncError } = useBankSync(bank.id, justLinked?.sync_job_id)
   const unlinkBank = useUnlinkBank()
   const health = bank.health as BankHealth
   const statusColor = bank.is_plaid_linked ? BANK_HEALTH_COLOR[health] : 'gray'
@@ -196,8 +198,15 @@ function BankSection({
       accounts={accounts}
       error={syncError}
       notice={
-        bank.needs_account_match && (
-          <AccountMatching bank={bank} startOpen={justLinked} onMatched={sync} />
+        bank.needs_account_match ? (
+          <AccountMatching bank={bank} startOpen={justLinked !== null} onMatched={sync} />
+        ) : (
+          justLinked &&
+          isSyncing && (
+            <Text role="status" size="sm">
+              Importing transactions. This can take a couple of minutes.
+            </Text>
+          )
         )
       }
       actions={
@@ -244,7 +253,7 @@ export function BanksPage() {
     getInitialValueInEffect: false,
   })
 
-  const [justLinkedId, setJustLinkedId] = useState<string | null>(null)
+  const [justLinked, setJustLinked] = useState<LinkedBank | null>(null)
 
   const accountsByBank = new Map<string, Account[]>()
   const unassigned: Account[] = []
@@ -265,7 +274,7 @@ export function BanksPage() {
       <Group justify="space-between">
         <Title order={1}>Banks</Title>
         <Group gap="xs">
-          <LinkBankButton onLinked={(bank) => setJustLinkedId(bank.id)} />
+          <LinkBankButton onLinked={setJustLinked} />
           <AddBankManuallyModal />
         </Group>
       </Group>
@@ -290,7 +299,7 @@ export function BanksPage() {
                 <BankSection
                   key={bank.id}
                   bank={bank}
-                  justLinked={bank.id === justLinkedId}
+                  justLinked={bank.id === justLinked?.id ? justLinked : null}
                   accounts={accounts && (accountsByBank.get(bank.id) ?? [])}
                 />
               ))}

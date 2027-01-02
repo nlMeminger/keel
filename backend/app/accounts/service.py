@@ -125,4 +125,6 @@ def deactivate_account(db: DbSession, user: User, account_id: uuid.UUID) -> None
     if account.is_active:
         account.is_active = False
         account.inactive_since = datetime.now(UTC).date()
+        # It is no longer offered for matching, so it must not keep its bank waiting for an answer.
+        account.awaiting_match = False
     db.commit()

@@ -429,7 +429,7 @@ describe('BanksPage', () => {
         const body = (await request.json()) as { public_token: string }
         expect(body.public_token).toBe('public-sandbox-xyz')
         linked = true
-        return HttpResponse.json({ data: chase })
+        return HttpResponse.json({ data: { ...chase, sync_job_id: null } })
       }),
     )
     renderBanksPage()
@@ -443,6 +443,56 @@ describe('BanksPage', () => {
     await userEvent.click(await bankToggle('Chase'))
     expect(await screen.findByText('Chase Checking')).toBeInTheDocument()
   })
+
+  it.each([
+    { status: 'succeeded', error: null },
+    { status: 'failed', error: 'Investment holdings could not be updated: Not supported' },
+  ])(
+    'follows the import the backend starts for a new bank until it has $status',
+    async (end) => {
+      let linked = false
+      let finished = false
+      const syncRequests: string[] = []
+      server.use(
+        http.get('/api/v1/banks', () => HttpResponse.json(banksResponse(linked ? [chase] : []))),
+        http.get('/api/v1/accounts', () =>
+          HttpResponse.json(
+            accountsResponse(
+              linked ? [{ ...bankAccount, balance: finished ? '250.00' : '100.00' }] : [],
+            ),
+          ),
+        ),
+        http.post('/api/v1/plaid/exchange-token', () => {
+          linked = true
+          return HttpResponse.json({ data: { ...chase, sync_job_id: 'job-9' } })
+        }),
+        http.post('/api/v1/banks/b1/sync', ({ request }) => {
+          syncRequests.push(request.url)
+          return HttpResponse.json({ data: { job_id: 'job-10' } }, { status: 202 })
+        }),
+        http.get('/api/v1/sync/jobs/job-9', () =>
+          HttpResponse.json({
+            data: finished ? { id: 'job-9', ...end } : { id: 'job-9', status: 'running' },
+          }),
+        ),
+      )
+      renderBanksPage()
+      await screen.findByText('No banks yet.')
+      capturedOnSuccess?.('public-sandbox-xyz')
+
+      expect(await screen.findByText(/Importing transactions/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Sync now' })).toHaveAttribute('data-loading')
+      await userEvent.click(await bankToggle('Chase'))
+      expect(await screen.findByText('$100.00')).toBeInTheDocument()
+
+      finished = true
+      expect(await screen.findByText('$250.00', {}, { timeout: 4_000 })).toBeInTheDocument()
+      expect(screen.queryByText(/Importing transactions/)).not.toBeInTheDocument()
+      if (end.error) expect(screen.getByText(end.error)).toBeInTheDocument()
+      expect(syncRequests).toEqual([])
+    },
+    8_000,
+  )
 
   it('shows an error if starting the Link flow fails', async () => {
     setupBaseHandlers([])

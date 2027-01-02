@@ -8,6 +8,7 @@ import type { components } from '../../types/api'
 
 export type LinkTokenResponse = components['schemas']['LinkTokenResponse']
 export type Bank = components['schemas']['BankPublic']
+export type LinkedBank = components['schemas']['ExchangeTokenResponse']
 export type BankCreateInput = components['schemas']['BankCreateRequest']
 export type AccountMatchOptions = components['schemas']['AccountMatchOptions']
 export type AccountMatch = components['schemas']['AccountMatch']
@@ -125,13 +126,13 @@ export function useMatchAccounts(bankId: string) {
 }
 
 /** Exchanges Link's public_token for a real bank connection (API_SPEC.md §2) — on success
- * the new Bank (with its initial accounts/holdings already pulled) exists server-side, so
- * this just needs to invalidate the banks and accounts lists for them to show up. */
+ * the new Bank exists server-side, so this just needs to invalidate the banks and accounts
+ * lists for them to show up. Its transactions are still being imported, by `sync_job_id`. */
 export function useExchangeToken() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (publicToken: string) =>
-      apiFetch<{ data: Bank }>('/plaid/exchange-token', {
+      apiFetch<{ data: LinkedBank }>('/plaid/exchange-token', {
         method: 'POST',
         body: JSON.stringify({ public_token: publicToken }),
       }).then((r) => r.data),
@@ -151,25 +152,28 @@ export function useUnlinkBank() {
 }
 
 /** Triggers a bank sync, polls the returned job via the shared job-polling contract
- * (API_SPEC.md §16), and refreshes the banks and accounts once it completes. `syncError` covers all
- * three ways it can fail: the sync never starts, the job fails, or the job can't be checked. Shared
+ * (API_SPEC.md §16), and refreshes the page's data once it ends. `syncError` covers all three
+ * ways it can fail: the sync never starts, the job fails, or the job can't be checked.
+ * `startedJobId` is a sync the backend has already started, to follow it the same way. Shared
  * between BanksPage's per-row sync button and BankDetailPage's header sync button so the
  * polling/invalidation logic lives in one place. */
-export function useBankSync(bankId: string) {
+export function useBankSync(bankId: string, startedJobId: string | null = null) {
   const queryClient = useQueryClient()
   const syncBank = useSyncBank()
   const [jobId, setJobId] = useState<string | null>(null)
   const job = useJobPolling(jobId)
 
   useEffect(() => {
-    if (job.data?.status === 'succeeded') {
-      queryClient.invalidateQueries({ queryKey: ['banks'] })
-      queryClient.invalidateQueries({ queryKey: ['accounts'] })
-      setJobId(null)
-    } else if (job.data?.status === 'failed') {
-      // A failed sync can change the bank's health, e.g. to "Needs reauth".
-      queryClient.invalidateQueries({ queryKey: ['banks'] })
+    if (startedJobId !== null) setJobId(startedJobId)
+  }, [startedJobId])
+
+  useEffect(() => {
+    if (job.data?.status === 'succeeded' || job.data?.status === 'failed') {
+      // Transactions and balances feed most pages. A failed sync can have saved some of them
+      // too, and can change the bank's health, e.g. to "Needs reauth".
+      queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'job' })
     }
+    if (job.data?.status === 'succeeded') setJobId(null)
   }, [job.data?.status, queryClient])
 
   const isPolling =

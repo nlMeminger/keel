@@ -1,10 +1,10 @@
 import { Button, Stack, Text } from '@mantine/core'
-import { type Bank, useCreateLinkToken, useExchangeToken } from './api'
+import { type LinkedBank, useCreateLinkToken, useExchangeToken } from './api'
 import { useOpenPlaidLink } from './use-open-plaid-link'
 
 /** "Link a bank" entry point (ROADMAP 7.9) — fetches a Link token, hands it to Plaid's own
  * Link UI, then exchanges the public_token it returns for a real bank connection. */
-export function LinkBankButton({ onLinked }: { onLinked: (bank: Bank) => void }) {
+export function LinkBankButton({ onLinked }: { onLinked: (bank: LinkedBank) => void }) {
   const createLinkToken = useCreateLinkToken()
   const exchangeToken = useExchangeToken()
 

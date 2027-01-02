@@ -49,11 +49,13 @@ def txn_page(
     added: list[SimpleNamespace] | None = None,
     modified: list[SimpleNamespace] | None = None,
     removed: list[str] | None = None,
+    status: str = "HISTORICAL_UPDATE_COMPLETE",
 ) -> SimpleNamespace:
     return SimpleNamespace(
         added=added or [],
         modified=modified or [],
         removed=[SimpleNamespace(transaction_id=id_) for id_ in removed or []],
+        transactions_update_status=SimpleNamespace(value=status),
     )
 
 
