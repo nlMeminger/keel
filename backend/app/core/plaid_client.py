@@ -67,11 +67,19 @@ def plaid_error_body(exc: ApiException) -> dict[str, str]:
 
 def plaid_error_to_app_error(exc: ApiException) -> AppError:
     """Translates a raw Plaid ApiException into the app's {error:{code,message}} envelope.
-    ITEM_LOGIN_REQUIRED surfaces as 409 so the frontend can prompt reauth; anything else is a
-    502 — an upstream failure, not something the caller did wrong."""
+    ITEM_LOGIN_REQUIRED surfaces as 409 so the frontend can prompt reauth, and so does
+    ITEM_NOT_FOUND, where only a new connection helps because Plaid has dropped this one. Its
+    message is replaced, since Plaid's doesn't say what to do. Anything else is a 502: an
+    upstream failure, not something the caller did wrong."""
     payload = plaid_error_body(exc)
     error_code = payload.get("error_code", "plaid_error")
     message = payload.get("error_message", "Plaid request failed.")
     if error_code == "ITEM_LOGIN_REQUIRED":
         return AppError(409, "item_login_required", message)
+    if error_code == "ITEM_NOT_FOUND":
+        return AppError(
+            409,
+            "item_not_found",
+            "Plaid no longer has this bank's connection. Unlink the bank, then link it again.",
+        )
     return AppError(502, "plaid_error", message)

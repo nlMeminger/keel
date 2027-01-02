@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
-BANK_HEALTH_STATUSES = ("healthy", "needs_reauth", "error")
+BANK_HEALTH_STATUSES = ("healthy", "needs_reauth", "needs_relink", "error")
 
 
 class PlaidItem(Base):
@@ -70,7 +70,9 @@ class Bank(Base):
 
     __tablename__ = "banks"
     __table_args__ = (
-        CheckConstraint("health IN ('healthy','needs_reauth','error')", name="ck_banks_health"),
+        CheckConstraint(
+            "health IN ('healthy','needs_reauth','needs_relink','error')", name="ck_banks_health"
+        ),
         CheckConstraint(
             "plaid_item_id IS NOT NULL OR name IS NOT NULL", name="ck_banks_plaid_item_or_name"
         ),

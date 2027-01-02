@@ -303,7 +303,11 @@ const responses: Record<string, unknown> = {
   '/admin/users': middlePage([adminUser]),
   '/admin/users/user': one(adminUser),
   '/assets': page(assets),
-  '/banks': page([bank('bank', LONG_NAME, 'healthy'), bank('word', LONG_WORD, 'needs_reauth')]),
+  '/banks': page([
+    bank('bank', LONG_NAME, 'healthy'),
+    bank('word', LONG_WORD, 'needs_reauth'),
+    bank('gone', LONG_WORD, 'needs_relink'),
+  ]),
   '/banks/bank': one(bank('bank', LONG_WORD, 'needs_reauth')),
   '/banks/bank/account-matches': one(matches),
   '/banks/word/account-matches': one(matches),

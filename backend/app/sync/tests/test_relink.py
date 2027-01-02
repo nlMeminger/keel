@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 from app.accounts.models import Account
 from app.banks import service as banks_service
-from app.banks.models import Bank
+from app.banks.models import Bank, PlaidItem
 from app.banks.tests.conftest import FakePlaid as FakeAccounts
 from app.banks.tests.conftest import link_bank
 from app.categories.models import Category
@@ -22,7 +22,7 @@ from app.category_rules.models import CategoryRule
 from app.holdings.models import Holding
 from app.metrics.models import Metric
 from app.sync import service as sync_service
-from app.sync.tests.conftest import plaid_txn, txn_page
+from app.sync.tests.conftest import plaid_error, plaid_txn, txn_page
 from app.transactions.models import Transaction
 
 Auth = dict[str, str]
@@ -36,6 +36,8 @@ class FakePlaid(FakeAccounts):
         super().__init__()
         self.pages: list[SimpleNamespace] = []
         self.link = 0
+        # Set to make removing the bank's connection fail.
+        self.remove_error: Exception | None = None
         self.relink()
 
     def relink(self) -> None:
@@ -47,7 +49,8 @@ class FakePlaid(FakeAccounts):
         self.add_holding(f"ira{self.link}", "aaa", quantity=1, value=500, cost=400)
 
     def item_remove(self, _request: object) -> None:
-        pass
+        if self.remove_error is not None:
+            raise self.remove_error
 
     def transactions_sync(self, _request: object) -> SimpleNamespace:
         page = self.pages.pop(0) if self.pages else txn_page()
@@ -186,6 +189,49 @@ def test_a_matched_bank_keeps_its_history_and_counts_everything_once(
         params={"date_from": today, "date_to": today},
     ).json()["data"]
     assert Decimal(point["net_worth"]) == 1500
+
+
+def test_a_bank_plaid_has_forgotten_can_be_unlinked_and_its_deactivated_accounts_matched(
+    client: TestClient, db: OrmSession, plaid: FakePlaid, login: tuple[Auth, uuid.UUID]
+) -> None:
+    auth, _ = login
+    plaid.report(GROCERIES)
+    bank = _link(client, db, login)
+    for account in db.scalars(select(Account)).all():
+        response = client.delete(f"/api/v1/accounts/{account.id}", headers=auth)
+        assert response.status_code == 204
+    plaid.remove_error = plaid_error("ITEM_NOT_FOUND")
+    _unlink(client, auth, bank)
+    db.expire_all()
+    [item] = db.scalars(select(PlaidItem))
+    assert item.removed_at is not None
+
+    plaid.relink()
+    plaid.report(GROCERIES)
+    bank = _link(client, db, login)
+    _answer(client, auth, bank)
+    _sync(client, auth, bank)
+
+    db.expire_all()
+    assert (_count(db, Account), _count(db, Transaction), _count(db, Holding)) == (2, 1, 1)
+    accounts = db.scalars(select(Account)).all()
+    assert all(account.is_active and account.bank_id == bank.id for account in accounts)
+
+
+def test_a_bank_stays_linked_when_plaid_could_not_remove_it(
+    client: TestClient, db: OrmSession, plaid: FakePlaid, login: tuple[Auth, uuid.UUID]
+) -> None:
+    """Otherwise the connection would live on at Plaid with nothing here pointing at it."""
+    auth, _ = login
+    bank = _link(client, db, login)
+    plaid.remove_error = plaid_error("INTERNAL_SERVER_ERROR")
+
+    assert client.delete(f"/api/v1/banks/{bank.id}", headers=auth).status_code == 502
+
+    db.expire_all()
+    [item] = db.scalars(select(PlaidItem))
+    assert item.removed_at is None
+    assert all(account.is_active for account in db.scalars(select(Account)))
 
 
 def test_saying_the_accounts_are_new_imports_them_separately(

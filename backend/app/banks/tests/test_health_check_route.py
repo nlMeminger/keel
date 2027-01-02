@@ -13,6 +13,7 @@ from app.auth.models import User
 from app.banks import service as banks_service
 from app.banks.models import Bank
 from app.banks.tests.conftest import link_bank
+from app.sync.tests.conftest import plaid_error
 
 
 @pytest.fixture
@@ -21,6 +22,8 @@ def item_error(monkeypatch: pytest.MonkeyPatch) -> dict[str, str | None]:
     state: dict[str, str | None] = {"code": None}
 
     def item_get(_request: object) -> SimpleNamespace:
+        if state["code"] == "ITEM_NOT_FOUND":  # not a state of the item: the call itself fails
+            raise plaid_error("ITEM_NOT_FOUND")
         error = SimpleNamespace(error_code=state["code"]) if state["code"] else None
         return SimpleNamespace(item=SimpleNamespace(error=error))
 
@@ -38,7 +41,12 @@ def _bank_needing_login(db: OrmSession, user_id: uuid.UUID) -> Bank:
 
 
 @pytest.mark.parametrize(
-    ("code", "health"), [(None, "healthy"), ("ITEM_LOGIN_REQUIRED", "needs_reauth")]
+    ("code", "health"),
+    [
+        (None, "healthy"),
+        ("ITEM_LOGIN_REQUIRED", "needs_reauth"),
+        ("ITEM_NOT_FOUND", "needs_relink"),
+    ],
 )
 def test_health_follows_what_plaid_says(
     client: TestClient,

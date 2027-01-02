@@ -33,6 +33,7 @@ import {
 import { AccountMatching } from './AccountMatching'
 import { LinkBankButton } from './LinkBankButton'
 import { ReconnectButton } from './ReconnectButton'
+import { RelinkNotice } from './RelinkNotice'
 
 // Accordion value of the "No bank" group. Bank ids are UUIDs, so it can't clash with one.
 const NO_BANK = 'no-bank'
@@ -196,9 +197,11 @@ function BankSection({
       summary={bank.is_plaid_linked ? `${count} · ${lastSynced}` : count}
       color={statusColor}
       accounts={accounts}
-      error={syncError}
+      error={unlinkBank.isError ? `Could not unlink: ${unlinkBank.error.message}` : syncError}
       notice={
-        bank.needs_account_match ? (
+        health === 'needs_relink' ? (
+          <RelinkNotice bank={bank} />
+        ) : bank.needs_account_match ? (
           <AccountMatching bank={bank} startOpen={justLinked !== null} onMatched={sync} />
         ) : (
           justLinked &&

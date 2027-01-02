@@ -139,6 +139,31 @@ describe.each(['/banks', '/banks/b1'])('reconnecting a bank on %s', (path) => {
   })
 })
 
+describe.each(['/banks', '/banks/b1'])('a bank whose connection is gone on %s', (path) => {
+  it('says to unlink and link it again, and offers no Reconnect', async () => {
+    serve({ health: 'needs_relink' })
+    open(path)
+    expect(await screen.findByText('Needs relinking')).toBeInTheDocument()
+    expect(screen.getByText(/Unlink it, then use "Link a bank"/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument()
+  })
+
+  it('says why unlinking failed', async () => {
+    serve({ health: 'needs_relink' })
+    server.use(
+      http.delete('/api/v1/banks/b1', () =>
+        HttpResponse.json(
+          { error: { code: 'plaid_error', message: 'Plaid is down.' } },
+          { status: 502 },
+        ),
+      ),
+    )
+    open(path)
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlink' }))
+    expect(await screen.findByText('Could not unlink: Plaid is down.')).toBeInTheDocument()
+  })
+})
+
 it('changes nothing when Plaid is closed before logging in', async () => {
   plaid.finishes = false
   serve({ health: 'needs_reauth' })

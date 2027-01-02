@@ -276,8 +276,9 @@ def _sync_and_record_health(
     """Runs one bank's sync and keeps `Bank.health` in step with how Plaid answered. Every sync
     goes through here; a failure still raises.
 
-    A success clears `error` but not `needs_reauth`: Plaid can warn that a login is about to
-    expire while syncs still work, and some calls succeed while others need the login."""
+    A success clears `error` and `needs_relink` but not `needs_reauth`: Plaid can warn that a
+    login is about to expire while syncs still work, and some calls succeed while others need
+    the login."""
     bank_id = bank.id
     try:
         result = sync(db, user, bank, item)
@@ -285,10 +286,12 @@ def _sync_and_record_health(
         db.rollback()
         if exc.code == "item_login_required":
             banks_service.set_bank_health(db, bank_id, "needs_reauth")
+        elif exc.code == "item_not_found":
+            banks_service.set_bank_health(db, bank_id, "needs_relink")
         elif exc.code == "plaid_error":
             banks_service.set_bank_health(db, bank_id, "error")
         raise  # anything else (disabled, over the call limit) says nothing about the bank
-    if bank.health == "error":
+    if bank.health in ("error", "needs_relink"):
         banks_service.set_bank_health(db, bank_id, "healthy")
     return result
 

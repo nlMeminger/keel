@@ -9,6 +9,7 @@ import {
   useBankSync,
 } from '../banks/api'
 import { ReconnectButton } from '../banks/ReconnectButton'
+import { RelinkNotice } from '../banks/RelinkNotice'
 
 /** The bank a linked account comes from: its health, when it last synced, and a button to sync it
  * now. A finished sync refreshes everything else on the page too (see useBankSync). */
@@ -47,6 +48,7 @@ export function AccountBankSection({ bankId }: { bankId: string }) {
             </Button>
           </Group>
         </Group>
+        <RelinkNotice bank={bank} />
         {syncError && (
           <Text role="alert" c="red" size="sm">
             {syncError}
